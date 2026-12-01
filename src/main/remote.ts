@@ -7,6 +7,19 @@ import webpush from "web-push";
 import { WebSocketServer, type WebSocket } from "ws";
 import type { RemoteDevice, SessionState } from "../shared/types.js";
 
+/**
+ * A chat as the phone's lists see it: everything but the transcript, plus its last two messages (for previews and
+ * sorting). Sending every transcript would be the whole history (100+ MB); a chat's full copy comes when it's opened.
+ */
+function lite(s: SessionState): SessionState {
+  const last: SessionState["items"] = [];
+  for (let i = s.items.length - 1; i >= 0 && last.length < 2; i--) {
+    const it = s.items[i];
+    if (it.kind === "user" || it.kind === "assistant") last.unshift({ ...it, text: it.text.slice(0, 400) } as typeof it);
+  }
+  return { ...s, items: last, lite: true };
+}
+
 export const REMOTE_PORT = Number(process.env.SESSION_HUB_REMOTE_PORT) || 47821;
 
 /** Channels the phone may not call: native dialogs, the laptop's window, the embedded browser view. */
@@ -198,6 +211,8 @@ export class RemoteServer {
   // ── websocket bridge ─────────────────────────────────────────
   private onSocket(ws: WebSocket, deviceId: string) {
     (ws as any).deviceId = deviceId;
+    const watching = new Set<string>();
+    (ws as any).watching = watching;
     this.clients.add(ws);
     ws.on("close", () => this.clients.delete(ws));
     ws.on("message", async (raw) => {
@@ -208,12 +223,26 @@ export class RemoteServer {
         return;
       }
       const reply = (body: object) => ws.readyState === ws.OPEN && ws.send(JSON.stringify({ id: msg.id, ...body }));
+      // Chats open on this phone get full updates; the rest get the light copy.
+      if (msg.ch === "hub:watch") {
+        const [id, on] = (msg.args ?? []) as [string, boolean];
+        if (on) watching.add(id);
+        else watching.delete(id);
+        reply({ result: null });
+        if (on)
+          try {
+            const full = await this.opts.handlers.get("hub:get")!(id);
+            if (ws.readyState === ws.OPEN) ws.send(JSON.stringify({ ev: "hub:update", payload: full }));
+          } catch {}
+        return;
+      }
       // Shell access stays on the laptop: the phone can't open or type into terminals.
       // The phone can't open shells or write files.
       const fn = String(msg.ch).startsWith("term:") || msg.ch === "fs:write" ? undefined : this.opts.handlers.get(msg.ch);
       if (!fn || DENY.has(msg.ch) || DENY_PREFIX.some((x) => msg.ch.startsWith(x))) return reply({ error: "Not available from your phone" });
       try {
-        reply({ result: (await fn(...(msg.args ?? []))) ?? null });
+        const result = await fn(...(msg.args ?? []));
+        reply({ result: msg.ch === "hub:list" ? (result as SessionState[]).map(lite) : (result ?? null) });
       } catch (e) {
         reply({ error: (e as Error).message });
       }
@@ -223,8 +252,19 @@ export class RemoteServer {
   private broadcast(channel: string, payload: unknown) {
     if (!this.clients.size && channel !== "hub:update") return;
     if (channel === "hub:update") this.maybePush(payload as SessionState);
-    const data = JSON.stringify({ ev: channel, payload: payload ?? null });
-    for (const ws of this.clients) if (ws.readyState === ws.OPEN) ws.send(data);
+    if (channel !== "hub:update") {
+      const data = JSON.stringify({ ev: channel, payload: payload ?? null });
+      for (const ws of this.clients) if (ws.readyState === ws.OPEN) ws.send(data);
+      return;
+    }
+    const s = payload as SessionState;
+    let full: string | undefined;
+    let small: string | undefined;
+    for (const ws of this.clients) {
+      if (ws.readyState !== ws.OPEN) continue;
+      if (((ws as any).watching as Set<string> | undefined)?.has(s.id)) ws.send((full ??= JSON.stringify({ ev: channel, payload: s })));
+      else ws.send((small ??= JSON.stringify({ ev: channel, payload: lite(s) })));
+    }
   }
 
   // ── push notifications ───────────────────────────────────────

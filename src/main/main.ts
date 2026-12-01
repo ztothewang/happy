@@ -259,6 +259,8 @@ app.whenReady().then(async () => {
   // App-owned chats pick up the current permission/model settings on launch too.
   hub.applySettings();
   handle("hub:list", () => hub.list());
+  handle("hub:get", (id: string) => hub.get(id).snapshot());
+  handle("hub:watch", () => undefined); // the window always has every chat in full; phones handle this in remote.ts
   handle("hub:create", async (input) => (await hub.createSessionAsync(input)).snapshot());
   handle("hub:removeWorktree", (id: string) => hub.removeWorktree(id));
   handle("hub:fork", (id: string) => hub.forkSession(id).snapshot());

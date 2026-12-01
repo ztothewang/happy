@@ -74,12 +74,52 @@ export function Composer(props: {
 
   useEffect(() => inputRef.current?.focus(), []);
 
-  // Auto-grow.
+  // While you're typing, nothing but you moves the cursor out of the box: if focus jumps away within a few
+  // seconds of a keystroke and you didn't click, tap or press a navigation key, put it back.
   useEffect(() => {
     const el = inputRef.current;
     if (!el) return;
-    el.style.height = "0px";
-    el.style.height = `${Math.min(el.scrollHeight, window.innerHeight * 0.4)}px`;
+    let typedAt = 0;
+    let movedAt = 0;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target === el && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== "Tab" && e.key !== "Escape") typedAt = Date.now();
+      else movedAt = Date.now();
+    };
+    const onPointer = () => (movedAt = Date.now());
+    const onBlur = () => {
+      const t = Date.now();
+      if (t - typedAt > 4000 || t - movedAt < 500) return;
+      requestAnimationFrame(() => {
+        const now = document.activeElement;
+        if (now === el || Date.now() - movedAt < 500 || !el.isConnected || el.offsetParent === null) return;
+        // Another text box someone opened on purpose (a dialog, a rename field) keeps focus.
+        if (now && now !== document.body && now.closest("[role=dialog], .menu, .palette")) return;
+        el.focus({ preventScroll: true });
+      });
+    };
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("pointerdown", onPointer, true);
+    el.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("pointerdown", onPointer, true);
+      el.removeEventListener("blur", onBlur);
+    };
+  }, []);
+
+  // Auto-grow; again when the box changes width (it may first lay out squeezed, or hidden at 0px).
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.height = "0px";
+      el.style.height = `${Math.min(el.scrollHeight, window.innerHeight * 0.4)}px`;
+    };
+    fit();
+    let w = el.clientWidth;
+    const ro = new ResizeObserver(() => el.clientWidth !== w && ((w = el.clientWidth), fit()));
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [draft]);
 
   const addPaths = (paths: string[]) => {

@@ -66,6 +66,61 @@ function keepPlaceholders(text: string): string {
     .join("");
 }
 
+/** Within this many px of a header cell's right edge, dragging resizes the column. */
+const COL_GRIP = 6;
+const colEdge = (e: React.PointerEvent): HTMLTableCellElement | null => {
+  const th = (e.target as HTMLElement).closest<HTMLTableCellElement>(".md th");
+  if (!th || !th.nextElementSibling) return null; // the last column's edge is the table's
+  return th.getBoundingClientRect().right - e.clientX <= COL_GRIP ? th : null;
+};
+
+/**
+ * Drag a header cell's right edge to resize the column: the column grows and its neighbour on the right gives up
+ * the same width, so the table keeps its size and never runs past the reply. Double-click the edge to undo.
+ */
+function resizeColumn(e: React.PointerEvent, th: HTMLTableCellElement) {
+  e.preventDefault();
+  const table = th.closest("table")!;
+  const heads = [...th.parentElement!.children] as HTMLElement[];
+  const i = heads.indexOf(th);
+  // Freeze every column at its current width, then lay the table out from those widths alone.
+  const widths = heads.map((h) => h.getBoundingClientRect().width);
+  let cols = table.querySelector("colgroup");
+  if (!cols) {
+    cols = document.createElement("colgroup");
+    for (const _ of heads) cols.appendChild(document.createElement("col"));
+    table.prepend(cols);
+  }
+  const col = [...cols.children] as HTMLElement[];
+  const apply = () => widths.forEach((w, k) => (col[k].style.width = `${w}px`));
+  table.style.width = `${table.getBoundingClientRect().width}px`;
+  table.style.tableLayout = "fixed";
+  apply();
+  const x0 = e.clientX;
+  const [a, b] = [widths[i], widths[i + 1]];
+  const MIN = 40;
+  const move = (ev: PointerEvent) => {
+    const dx = Math.max(MIN - a, Math.min(b - MIN, ev.clientX - x0));
+    widths[i] = a + dx;
+    widths[i + 1] = b - dx;
+    apply();
+  };
+  const up = () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    document.body.classList.remove("resizing-col");
+  };
+  document.body.classList.add("resizing-col");
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+}
+
+function resetColumns(table: HTMLTableElement) {
+  table.querySelector("colgroup")?.remove();
+  table.style.width = "";
+  table.style.tableLayout = "";
+}
+
 export const Markdown = memo(function Markdown({ text, className }: { text: string; className?: string }) {
   const linkMenu = useLinkMenu();
   const pane = usePane();
@@ -77,6 +132,19 @@ export const Markdown = memo(function Markdown({ text, className }: { text: stri
     <div
       className={`md ${className ?? ""}`}
       dangerouslySetInnerHTML={{ __html: html }}
+      onPointerMove={(e) => {
+        if (e.buttons) return;
+        (e.currentTarget as HTMLElement).classList.toggle("col-grip", !!colEdge(e));
+      }}
+      onPointerLeave={(e) => (e.currentTarget as HTMLElement).classList.remove("col-grip")}
+      onPointerDown={(e) => {
+        const th = e.button === 0 ? colEdge(e) : null;
+        if (th) resizeColumn(e, th);
+      }}
+      onDoubleClick={(e) => {
+        const th = colEdge(e as unknown as React.PointerEvent);
+        if (th) resetColumns(th.closest("table")!);
+      }}
       onContextMenu={(e) => {
         const href = (e.target as HTMLElement).closest("a")?.getAttribute("href");
         if (href) linkMenu(e, href);

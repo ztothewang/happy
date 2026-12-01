@@ -10,6 +10,8 @@ type Listen = <T>(channel: string, cb: (v: T) => void) => () => void;
 export function makeApi(invoke: Invoke, listen: Listen, extras: { pathForFile(file: File): string }): HubApi {
   return {
   list: () => invoke("hub:list"),
+  /** Phone: send this chat in full (on) or go back to the light copy (off). A no-op on the laptop. */
+  watchSession: (id: string, on: boolean) => invoke("hub:watch", id, on),
   create: (input) => invoke("hub:create", input),
   send: (id, text, images, files) => invoke("hub:send", id, text, images, files),
   setModel: (id, model) => invoke("hub:setModel", id, model),

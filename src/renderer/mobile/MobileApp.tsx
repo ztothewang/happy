@@ -99,12 +99,19 @@ function ChatsTab({ sessions, onOpen, onNew, onSettings, onArchived }: { session
 }
 
 function ArchivedScreen({ sessions, onOpen, onBack }: { sessions: SessionState[]; onOpen(id: string): void; onBack(): void }) {
-  const xs = sessions.filter((s) => s.archived).sort((a, b) => lastMessageAt(b) - lastMessageAt(a));
+  const all = sessions.filter((s) => s.archived).sort((a, b) => lastMessageAt(b) - lastMessageAt(a));
+  const [limit, setLimit] = useState(10);
+  const xs = all.slice(0, limit);
   return (
     <div className="mx-screen">
       <Nav onBack={onBack} title="Archived" />
       <div className="mx-scroll">
         <Group>{xs.length ? xs.map((s) => <Row key={s.id} title={s.title} sub={`${s.engine} · ${sessionStatus(s).label}`} right={ago(lastMessageAt(s))} onClick={() => onOpen(s.id)} />) : <Row title="Nothing archived" chevron={false} />}</Group>
+        {all.length > limit && (
+          <button className="mx-link mx-sub-pad" onClick={() => setLimit((n) => n + 10)}>
+            See more ({all.length - limit} more)
+          </button>
+        )}
       </div>
     </div>
   );

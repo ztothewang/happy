@@ -1,4 +1,4 @@
-import { BrowserWindow, WebContentsView, type Rectangle } from "electron";
+import { BrowserWindow, WebContentsView, screen, type Rectangle } from "electron";
 import type { BrowserEdit, BrowserMenu, BrowserState } from "../shared/types.js";
 
 const HIDDEN_BOUNDS: Rectangle = { x: 0, y: 0, width: 1280, height: 800 };
@@ -262,6 +262,18 @@ export class BrowserManager {
       );
       this.browsers.set(sessionId, b);
       this.getWindow()?.contentView.addChildView(b.view);
+      // A page loading or the agent driving it can pull keyboard focus into the view while you're typing in the app.
+      // Only a click inside the visible view should put focus there; anything else hands it straight back.
+      const view = b.view;
+      view.webContents.on("focus", () => {
+        const win = this.getWindow();
+        if (!win || !win.isFocused()) return;
+        const c = win.getContentBounds();
+        const v = view.getBounds();
+        const p = screen.getCursorScreenPoint();
+        const inside = view.getVisible() && p.x >= c.x + v.x && p.x < c.x + v.x + v.width && p.y >= c.y + v.y && p.y < c.y + v.y + v.height;
+        if (!inside) win.webContents.focus();
+      });
     }
     return b;
   }

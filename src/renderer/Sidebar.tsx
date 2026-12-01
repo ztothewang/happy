@@ -810,6 +810,9 @@ export function Sidebar(props: {
   const show = useSettings()?.show ?? { manager: true, cloud: true, analytics: true, tasks: true, email: true, calendar: true, terminal: true };
   const live = props.sessions.filter((s) => !isSystemSession(s) && !s.archived && ok(s));
   const archived = props.sessions.filter((s) => !isSystemSession(s) && s.archived && ok(s));
+  // Archived shows 10 at a time ("See more"); a search shows every match, and the chat you're on always shows.
+  const [archLimit, setArchLimit] = useState(10);
+  const archShown = filtering ? archived : archived.filter((s, i) => i < archLimit || s.id === props.selected);
   // Routine chats sit in their own section, not in General or a group.
   const routines = live.filter((s) => s.routineId);
   const chats = live.filter((s) => !s.routineId);
@@ -849,7 +852,7 @@ export function Sidebar(props: {
     ...(generalOpen || filtering || generalBare ? nestForks(ungrouped) : []),
     ...props.groups.flatMap((g) => (g.collapsed && !filtering ? [] : nestForks(chats.filter((x) => x.groupId === g.id)))),
     ...(routinesOpen || filtering ? nestForks(routines) : []),
-    ...(showArchived || filtering ? nestForks(archived) : []),
+    ...(showArchived || filtering ? nestForks(archShown) : []),
   ].map((x) => x.s.id);
   useEffect(() => {
     if (!picked.length) return;
@@ -1082,7 +1085,12 @@ export function Sidebar(props: {
         {archived.length > 0 && (
           // The chat you're on (opened from a link, Tasks or the Manager) shows highlighted even when it's archived.
           <Group title="Archived" color={ARCHIVED_COLOR} members={archived} collapsed={!showArchived && !filtering && !archived.some((x) => x.id === props.selected)} onToggle={() => setShowArchived(!showArchived)}>
-            {rows(archived)}
+            {rows(archShown)}
+            {!filtering && archived.length > archLimit && (
+              <button className="link-btn arch-more" onClick={() => setArchLimit((n) => n + 10)}>
+                See more ({archived.length - archLimit} more)
+              </button>
+            )}
           </Group>
         )}
       </div>

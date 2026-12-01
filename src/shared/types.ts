@@ -1012,6 +1012,8 @@ export interface SessionState extends SessionMeta {
   /** Next steps for the latest reply (gone once you send anything). */
   nextSteps?: NextStep[];
   items: TranscriptItem[];
+  /** Phone list copy: only the last couple of messages. The full chat comes once it's opened (watchSession). */
+  lite?: boolean;
   pending?: PermissionRequest;
   costUsd?: number;
   /** Tokens processed (input + cache writes + output, excluding cache reads). */
@@ -1218,6 +1220,8 @@ export interface Rect {
 /** Renderer-facing API exposed by preload. */
 export interface HubApi {
   list(): Promise<SessionState[]>;
+  /** Phone: full updates for this chat while it's open (on), light ones again after (off). */
+  watchSession(id: string, on: boolean): Promise<void>;
   create(input: CreateSessionInput): Promise<SessionState>;
   send(id: string, text: string, images?: string[], files?: string[]): Promise<void>;
   setModel(id: string, model: string | null): Promise<void>;

@@ -334,6 +334,11 @@ export function MSession({ s, onBack, title, send, placeholder }: { s: SessionSt
   const blocks = useMemo(() => blocksOf(s.items), [s.items]);
   const lastAssistant = [...s.items].reverse().find((i) => i.kind === "assistant");
   const busy = s.status === "running";
+  // On the phone the list only has the last messages; ask for the full chat while it's open.
+  useEffect(() => {
+    void hub().watchSession(s.id, true).catch(() => {});
+    return () => void hub().watchSession(s.id, false).catch(() => {});
+  }, [s.id]);
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;

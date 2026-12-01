@@ -166,7 +166,7 @@ function Shell() {
         list.forEach((s) => (prevStatus.current[s.id] = s.status));
         // Phone width opens on the list; desktop opens a new chat.
         setSelected((cur) => cur ?? (window.matchMedia("(max-width: 760px)").matches ? null : NEW));
-        list.forEach((s) => hub().browserState(s.id).then((b) => b && setBrowserStates((m) => ({ ...m, [s.id]: b }))));
+        if (!hub().isRemote) list.forEach((s) => hub().browserState(s.id).then((b) => b && setBrowserStates((m) => ({ ...m, [s.id]: b }))));
       });
     hub().groups().then(setGroups);
     hub().usageToday().then(setUsage);
@@ -266,6 +266,13 @@ function Shell() {
 
   const listCurrent = selected && selected !== NEW && selected !== CLOUD && selected !== ANALYTICS && selected !== TASKS && selected !== EMAIL && selected !== CALENDAR && selected !== SETTINGS ? sessions[selected] : undefined;
   const current = view === "list" ? listCurrent : peek ? sessions[peek] : undefined;
+  // Opened from a phone or another browser: the list has light copies; get this chat in full while it's open.
+  const currentId = current?.id;
+  useEffect(() => {
+    if (!currentId || !hub().isRemote) return;
+    void hub().watchSession(currentId, true).catch(() => {});
+    return () => void hub().watchSession(currentId, false).catch(() => {});
+  }, [currentId]);
   const pane = current ? (panes[current.id] ?? { open: false, tabs: [] }) : undefined;
   const togglePane = () => current && updatePane(current.id, (p) => ({ ...p, open: !p.open }));
 

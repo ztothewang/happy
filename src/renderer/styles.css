@@ -234,6 +234,8 @@ table.tools td.detail { white-space: normal; padding: 0 0 6px; border-top: 0; }
 .md table { border-collapse: collapse; margin: 6px 0; font-size: 12px; max-width: 100%; }
 .md th, .md td { border: 1px solid var(--div); padding: 3px 9px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .md th { background: var(--raise); font-weight: 500; }
+/* Column resizing (drag a header cell's right edge). */
+.md.col-grip th, body.resizing-col, body.resizing-col * { cursor: col-resize !important; user-select: none; }
 .md hr { border: 0; border-top: 1px solid var(--div); margin: 10px 0; }
 .md img { max-width: 100%; }
 code { font: 11.5px var(--fm); color: var(--accent); }
@@ -297,7 +299,9 @@ code.path-link { cursor: pointer; text-decoration: underline; text-decoration-co
 .resizer { width: 5px; margin: 0 -2px; cursor: col-resize; z-index: 2; flex-shrink: 0; }
 .resizer:hover, body.resizing .resizer { background: var(--accent); opacity: 0.35; }
 body.resizing { cursor: col-resize; user-select: none; }
-.pane-wrap { flex-shrink: 0; border-left: 1px solid var(--div); min-width: 0; display: flex; background: var(--side); }
+.pane-wrap { flex-shrink: 1; border-left: 1px solid var(--div); min-width: 280px; display: flex; background: var(--side); }
+/* A saved pane width wider than the window has room for shrinks the pane, never the chat beside it. */
+.shell-body > .main, .cm-chat { min-width: 380px; }
 .pane { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .pane-tabs { display: flex; align-items: stretch; height: 30px; border-bottom: 1px solid var(--div); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; flex-shrink: 0; font: 11px var(--fm); }
 /* No scrollbar over the tabs (it covered them and the buttons): tabs shrink first, then scroll with the wheel/trackpad. */
@@ -338,6 +342,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .pdf { flex: 1; border: 0; width: 100%; }
 .link-btn { border: 0; background: none; color: var(--accent); font: 11px var(--fm); padding: 0 2px; }
 .link-btn:hover { text-decoration: underline; }
+.arch-more { display: block; margin: 4px 0 6px 22px; }
 .badge { font: 10.5px var(--fm); color: var(--ok); }
 .changes { padding: 6px 10px; border-bottom: 1px solid var(--div); font: 11.5px var(--fm); display: flex; flex-direction: column; gap: 1px; flex-shrink: 0; max-height: 40%; overflow-y: auto; }
 .changes .hd { display: flex; justify-content: space-between; color: var(--dim); padding: 2px 4px 4px; }
