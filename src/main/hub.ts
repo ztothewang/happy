@@ -73,6 +73,7 @@ import type {
   CodexThreadInfo,
   CloudSpawnInput,
   SessionTodo,
+  SavedMessage,
   HappyStats,
 } from "../shared/types.js";
 
@@ -547,6 +548,21 @@ export class Hub implements SessionHost {
   removeTodo(id: string, todoId: string) {
     const s = this.get(id);
     s.update({ todos: (s.meta.todos ?? []).filter((t) => t.id !== todoId) });
+  }
+
+  // ── saved for later (Save instead of Send) ─────────────────────
+  saveMessage(id: string, m: { text: string; images?: string[]; files?: string[] }) {
+    const s = this.get(id);
+    const text = m.text.trim();
+    if (!text && !m.images?.length && !m.files?.length) throw new Error("Write something first");
+    const saved: SavedMessage = { id: randomUUID(), text, images: m.images?.length ? m.images : undefined, files: m.files?.length ? m.files : undefined, createdAt: Date.now() };
+    s.update({ saved: [...(s.meta.saved ?? []), saved] });
+  }
+
+  removeSaved(id: string, savedId: string) {
+    const s = this.get(id);
+    const saved = (s.meta.saved ?? []).filter((x) => x.id !== savedId);
+    s.update({ saved: saved.length ? saved : undefined });
   }
 
   /**

@@ -1,5 +1,7 @@
-import { Bell, Check, Circle, ListChecks, LoaderCircle, Plus, X } from "lucide-react";
-import { num } from "./models";
+import { Bell, Bookmark, Check, ChevronDown, ChevronRight, Circle, ListChecks, LoaderCircle, Plus, X } from "lucide-react";
+import { readDraft, setDraftFor } from "./drafts";
+import { useToast } from "./toast";
+import { num, relTime } from "./models";
 import { useState } from "react";
 import type { SessionState, SessionTodo } from "../shared/types";
 import { hub } from "./App";
@@ -223,6 +225,94 @@ export function TodoFloat({ s }: { s: SessionState }) {
         </button>
       </div>
       <TodoList s={s} autoFocus={adding} hideAgent />
+    </div>
+  );
+}
+
+/**
+ * Messages you saved instead of sending: cards resting above the prompt box. Send one now (it queues if the agent
+ * is working), copy it, move it back into the box to edit, or drop it. Folds to one line from its header.
+ */
+const savedAgo = (t: number) => {
+  const r = relTime(t);
+  return r === "now" ? "just now" : /\d[mhd]$/.test(r) ? `${r} ago` : `on ${r}`;
+};
+
+export function SavedMessages({ s, mobile }: { s: SessionState; mobile?: boolean }) {
+  const toast = useToast();
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem("happy.saved.folded") !== "1";
+    } catch {
+      return true;
+    }
+  });
+  const saved = s.saved ?? [];
+  if (!saved.length) return null;
+  const fold = () => {
+    setOpen(!open);
+    try {
+      localStorage.setItem("happy.saved.folded", open ? "1" : "0");
+    } catch {}
+  };
+  const drop = (id: string) => void hub().removeSaved(s.id, id);
+  return (
+    <div className={mobile ? "saved mx-saved" : "saved"}>
+      <button className="saved-h" onClick={fold} aria-expanded={open}>
+        <Bookmark size={12} />
+        <span>Saved for later · {saved.length}</span>
+        {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+      </button>
+      {open &&
+        saved.map((m) => (
+          <div key={m.id} className="saved-card">
+            <div className="saved-body">
+              <div className="saved-text">{m.text || "(attachments only)"}</div>
+              <div className="saved-meta">
+                saved {savedAgo(m.createdAt)}
+                {m.images?.length ? ` · ${m.images.length} image${m.images.length === 1 ? "" : "s"}` : ""}
+                {m.files?.length ? ` · ${m.files.length} file${m.files.length === 1 ? "" : "s"}` : ""}
+              </div>
+            </div>
+            <div className="saved-acts">
+              <button
+                className="saved-btn pri"
+                title={s.status === "running" ? "Queue it behind the current turn" : "Send it now"}
+                onClick={() =>
+                  void hub()
+                    .send(s.id, m.text, m.images, m.files)
+                    .then(() => drop(m.id), (e) => toast(String((e as Error).message)))
+                }
+              >
+                {s.status === "running" ? "Queue" : "Send"}
+              </button>
+              <button
+                className="saved-btn"
+                title="Copy the text"
+                onClick={() => void navigator.clipboard.writeText(m.text).then(() => toast("Copied"), () => toast("Couldn't copy"))}
+              >
+                Copy
+              </button>
+              <button
+                className="saved-btn"
+                title="Move it back into the prompt box to change it"
+                onClick={() => {
+                  const cur = readDraft(s.id, "");
+                  setDraftFor(s.id, cur.trim() ? `${cur.trimEnd()}\n\n${m.text}` : m.text);
+                  if (m.images?.length) setDraftFor(`${s.id}:images`, [...new Set([...readDraft<string[]>(`${s.id}:images`, []), ...m.images])]);
+                  if (m.files?.length) setDraftFor(`${s.id}:files`, [...new Set([...readDraft<string[]>(`${s.id}:files`, []), ...m.files])]);
+                  drop(m.id);
+                  requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".composer textarea, .mx-cin")?.focus());
+                }}
+              >
+                Edit
+              </button>
+              <button className="saved-btn icon" title="Remove" aria-label="Remove" onClick={() => drop(m.id)}>
+                <X size={12} />
+              </button>
+            </div>
+          </div>
+        ))}
     </div>
   );
 }

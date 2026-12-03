@@ -266,6 +266,24 @@ code.path-link { cursor: pointer; text-decoration: underline; text-decoration-co
 .go { font: 500 11px var(--fm); padding: 3px 8px; border-radius: 5px; border: 0; background: var(--accent); color: var(--on-accent); white-space: nowrap; }
 .go:disabled { opacity: 0.35; cursor: default; }
 .go.stop { background: var(--fg); color: var(--bg); }
+.go.save { background: none; color: var(--fg); box-shadow: inset 0 0 0 1px var(--div); }
+.go.save:hover { background: var(--hover); }
+/* Saved for later: cards resting above the prompt box. */
+.saved { margin: 0 12px 8px; border: 1px solid var(--div); border-radius: 8px; background: var(--raise); overflow: hidden; }
+.saved-h { display: flex; align-items: center; gap: 6px; width: 100%; padding: 5px 10px; border: 0; background: none; color: var(--dim); font: 500 11px var(--fm); text-align: left; cursor: pointer; }
+.saved-h span { flex: 1; }
+.saved-h:hover { color: var(--fg); }
+.saved-card { display: flex; align-items: flex-start; gap: 10px; padding: 7px 10px; border-top: 1px solid var(--div); }
+.saved-body { flex: 1; min-width: 0; }
+.saved-text { font-size: 12.5px; line-height: 1.45; color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 7.25em; overflow-y: auto; }
+.saved-meta { margin-top: 2px; font: 10.5px var(--fm); color: var(--dim2); }
+.saved-acts { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.saved-btn { height: 22px; padding: 0 8px; border: 0; border-radius: 5px; background: none; box-shadow: inset 0 0 0 1px var(--div); color: var(--fg); font: 500 11px var(--fm); white-space: nowrap; cursor: pointer; }
+.saved-btn:hover { background: var(--hover); }
+.saved-btn.pri { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.saved-btn.pri:hover { filter: brightness(1.08); }
+.saved-btn.icon { display: inline-flex; align-items: center; justify-content: center; width: 22px; padding: 0; box-shadow: none; color: var(--dim); }
+.saved-btn.icon:hover { color: var(--fg); }
 .attachments { display: flex; gap: 6px; margin: 2px 0 6px 18px; flex-wrap: wrap; }
 .attachment { position: relative; width: 52px; height: 52px; border-radius: 6px; overflow: hidden; border: 1px solid var(--div); }
 .attachment img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
@@ -1153,6 +1171,12 @@ select.mx-btn { appearance: none; text-align: center; text-align-last: center; }
 .mx-cbtn.send { background: var(--accent); color: var(--on-accent); }
 .mx-cbtn.send:disabled { opacity: .4; }
 .mx-cbtn.stop { background: var(--bad); color: #fff; font-size: 13px; }
+.mx-saved { margin: 0 10px 6px; }
+.mx-saved .saved-card { flex-direction: column; gap: 6px; }
+.mx-saved .saved-text { font-size: 14px; }
+.mx-saved .saved-btn { height: 30px; padding: 0 12px; font-size: 13px; }
+.mx-saved .saved-btn.icon { width: 30px; }
+.mx-saved .saved-acts { align-self: flex-end; }
 .mx-newchat { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 0 30px; text-align: center; }
 /* file sheet */
 .mx-file-h { padding: 0 18px; display: flex; flex-direction: column; }

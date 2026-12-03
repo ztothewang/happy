@@ -4,8 +4,8 @@ import { useDraft } from "../drafts";
 import { isDeployed } from "../../shared/types";
 import { LinkCards, openLightbox } from "../Lightbox";
 import { SheetView, isSheetPath } from "../SheetView";
-import { ArrowUp, Bell, Copy, Pin, ChevronDown, ChevronRight, Info, SlidersHorizontal, Square } from "lucide-react";
-import { QueuedMessages, TodoList, dueLabel, isOverdue, openTodos } from "../Todos";
+import { ArrowUp, Bell, Bookmark, Copy, Pin, ChevronDown, ChevronRight, Info, SlidersHorizontal, Square } from "lucide-react";
+import { QueuedMessages, SavedMessages, TodoList, dueLabel, isOverdue, openTodos } from "../Todos";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Engine, SessionState, TranscriptItem } from "../../shared/types";
 import { hub } from "../App";
@@ -445,6 +445,7 @@ export function MSession({ s, onBack, title, send, placeholder }: { s: SessionSt
           <QueuedMessages s={s} mobile />
           <NextSteps s={s} mobile />
         </div>
+        {!send && <SavedMessages s={s} mobile />}
         <div className="mx-composer">
           {s.engine === "claude" && !s.isCloud && (
             <button className="mx-cbtn ghost" onClick={() => setSheet("settings")} aria-label="Session settings">
@@ -462,6 +463,15 @@ export function MSession({ s, onBack, title, send, placeholder }: { s: SessionSt
               e.target.style.height = `${Math.min(e.target.scrollHeight, 140)}px`;
             }}
           />
+          {!send && text.trim() && (
+            <button
+              className="mx-cbtn ghost"
+              aria-label="Save for later"
+              onClick={() => void hub().saveMessage(s.id, { text }).then(() => setText(""), (e) => toast(cleanErr(e)))}
+            >
+              <Bookmark size={17} />
+            </button>
+          )}
           {busy && !text.trim() ? (
             <button className="mx-cbtn stop" onClick={() => void hub().interrupt(s.id)} aria-label="Stop">
               <Square size={13} fill="currentColor" />

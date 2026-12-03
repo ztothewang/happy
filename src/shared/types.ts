@@ -44,6 +44,8 @@ export interface SessionMeta {
   routineRunId?: string;
   /** Your reminders and follow-ups for this chat (added in the app). */
   todos?: SessionTodo[];
+  /** Messages saved for later (Save instead of Send). */
+  saved?: SavedMessage[];
   /** The agent's own task list (Claude TodoWrite / Codex todo_list), latest version. */
   agentTodos?: AgentTodo[];
   /** Free-form labels, e.g. "backfill". */
@@ -83,6 +85,15 @@ export interface SessionTodo {
   createdAt: number;
   /** Set once the due notification went out. */
   notified?: boolean;
+}
+
+/** A message you saved instead of sending, to send or copy later (cards above the prompt box). */
+export interface SavedMessage {
+  id: string;
+  text: string;
+  images?: string[];
+  files?: string[];
+  createdAt: number;
 }
 
 export interface AgentTodo {
@@ -1381,6 +1392,8 @@ export interface HubApi {
   addTodo(sessionId: string, todo: { kind: SessionTodo["kind"]; text: string; due?: number }): Promise<void>;
   updateTodo(sessionId: string, todoId: string, patch: Partial<Pick<SessionTodo, "text" | "due" | "done">>): Promise<void>;
   removeTodo(sessionId: string, todoId: string): Promise<void>;
+  saveMessage(sessionId: string, m: { text: string; images?: string[]; files?: string[] }): Promise<void>;
+  removeSaved(sessionId: string, savedId: string): Promise<void>;
   /** Import Codex threads (resumed in place, recent history shown); returns the Happy session ids. */
   importCodex(ids: string[]): Promise<string[]>;
   remoteStatus(): Promise<RemoteStatus>;

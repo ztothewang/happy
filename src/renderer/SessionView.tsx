@@ -1,5 +1,5 @@
 import { Pin } from "lucide-react";
-import { AgentTasks, QueuedMessages, TodoFloat } from "./Todos";
+import { AgentTasks, QueuedMessages, SavedMessages, TodoFloat } from "./Todos";
 import { RoutineRunsFloat } from "./RoutineRuns";
 import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PermissionDecision, SessionState, TranscriptItem } from "../shared/types";
@@ -792,9 +792,11 @@ export function SessionView({
       </div>
       </div>
 
+      <SavedMessages s={s} />
       <ProcessStrip s={s} />
       <Composer
         draftKey={s.id}
+        onSave={(text, images, files) => void hub().saveMessage(s.id, { text, images, files })}
         engine={s.engine}
         model={s.model}
         onModel={(m) => hub().setModel(s.id, m)}

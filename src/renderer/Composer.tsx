@@ -61,6 +61,8 @@ export function Composer(props: {
   onEmptyKey?(key: string): boolean;
   /** Keeps unsent text and attachments when you leave and come back (e.g. the session id). */
   draftKey?: string;
+  /** Save instead of send: parks the message as a card above the box (⌘S). */
+  onSave?(text: string, images?: string[], files?: string[]): void;
 }) {
   const [draft, setDraft] = useDraft<string>(props.draftKey, "");
   const [images, setImages] = useDraft<string[]>(props.draftKey && `${props.draftKey}:images`, []);
@@ -211,6 +213,15 @@ export function Composer(props: {
     setFiles([]);
   };
 
+  const save = () => {
+    const text = draft.trim();
+    if (!props.onSave || (!text && !images.length && !files.length)) return;
+    props.onSave(text, images.length ? images : undefined, files.length ? files : undefined);
+    setDraft("");
+    setImages([]);
+    setFiles([]);
+  };
+
   const hasContent = !!draft.trim() || images.length > 0 || files.length > 0;
 
   return (
@@ -350,6 +361,11 @@ export function Composer(props: {
                 e.preventDefault();
                 return;
               }
+              if (e.key === "s" && (e.metaKey || e.ctrlKey) && !e.shiftKey && props.onSave) {
+                e.preventDefault();
+                save();
+                return;
+              }
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 send();
@@ -359,6 +375,11 @@ export function Composer(props: {
             }}
           />
           <div className="cbar">
+            {props.onSave && hasContent && (
+              <button className="go save" title="Save for later (⌘S): keeps it in a card above, to send or copy when you're ready" onClick={save}>
+                save ⌘S
+              </button>
+            )}
             {props.busy && !hasContent ? (
               <button className="go stop" title="Stop (Esc)" onClick={props.onInterrupt}>
                 ■ esc

@@ -140,6 +140,8 @@ export function makeApi(invoke: Invoke, listen: Listen, extras: { pathForFile(fi
   addTodo: (id, todo) => invoke("todo:add", id, todo),
   updateTodo: (id, todoId, patch) => invoke("todo:update", id, todoId, patch),
   removeTodo: (id, todoId) => invoke("todo:remove", id, todoId),
+  saveMessage: (id, m) => invoke("saved:add", id, m),
+  removeSaved: (id, savedId) => invoke("saved:remove", id, savedId),
   importCodex: (ids) => invoke("import:codex", ids),
   remoteStatus: () => invoke("remote:status"),
   remoteEnable: (on) => invoke("remote:enable", on),
