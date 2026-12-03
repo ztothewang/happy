@@ -1,8 +1,8 @@
 import { Bell, Bookmark, Check, ChevronDown, ChevronRight, Circle, ListChecks, LoaderCircle, Plus, X } from "lucide-react";
-import { readDraft, setDraftFor } from "./drafts";
+import { readDraft, setDraftFor, useDraft } from "./drafts";
 import { useToast } from "./toast";
 import { num, relTime } from "./models";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { SessionState, SessionTodo } from "../shared/types";
 import { hub } from "./App";
 
@@ -324,11 +324,28 @@ const fitHeight = (el: HTMLTextAreaElement | null) => {
   el.style.height = `${el.scrollHeight + 2}px`;
 };
 
+/** Same, and put the cursor after the text when the edit box first appears (also when coming back to it). */
+const fitAtEnd = (el: HTMLTextAreaElement | null) => {
+  if (!el) return;
+  fitHeight(el);
+  el.setSelectionRange(el.value.length, el.value.length);
+};
+
 /** Messages sent while the agent works: wait for the turn to end; edit, take back, or send now. */
 export function QueuedMessages({ s, mobile }: { s: SessionState; mobile?: boolean }) {
-  const [editing, setEditing] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
+  // Kept like the composer's draft, so leaving the page mid-edit and coming back finds the edit as you left it.
+  const [editId, setEditId] = useDraft<string>(`${s.id}:queued-edit`, "");
+  const [draft, setDraft] = useDraft<string>(`${s.id}:queued-edit-text`, "");
   const q = s.queued ?? [];
+  const editing = editId && q.some((m) => m.id === editId) ? editId : null;
+  const setEditing = (id: string | null) => {
+    setEditId(id ?? "");
+    if (!id) setDraft("");
+  };
+  // The message was sent or taken back while being edited: drop the stale edit.
+  useEffect(() => {
+    if (editId && !q.some((m) => m.id === editId)) setEditing(null);
+  }, [editId, q.map((m) => m.id).join()]);
   if (!q.length) return null;
   const nowLabel = s.engine === "claude" ? "send now" : "stop & send";
   const nowTitle = s.engine === "claude" ? "Deliver now: Claude reads it mid-turn" : "Stop the current turn and send this now";
@@ -342,7 +359,7 @@ export function QueuedMessages({ s, mobile }: { s: SessionState; mobile?: boolea
               className="q-edit"
               autoFocus
               rows={1}
-              ref={fitHeight}
+              ref={fitAtEnd}
               value={draft}
               onChange={(e) => {
                 setDraft(e.target.value);
