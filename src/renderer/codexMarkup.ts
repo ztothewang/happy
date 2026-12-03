@@ -22,7 +22,7 @@ function parseAttrs(src: string): Record<string, string> {
 }
 
 /** Find `::name{…}` directives, honoring quotes (bodies can contain braces). */
-function replaceDirectives(text: string, colons: string, fn: (name: string, attrs: Record<string, string>) => string | null): string {
+function replaceDirectives(text: string, colons: string, fn: (name: string, attrs: Record<string, string>, ownLine: boolean) => string | null): string {
   let out = "";
   let i = 0;
   const re = new RegExp(`(?<![\\w:])${colons}([a-z][\\w-]*)\\{`, "g");
@@ -37,7 +37,8 @@ function replaceDirectives(text: string, colons: string, fn: (name: string, attr
     }
     if (j >= text.length) break;
     const raw = text.slice(m.index, j + 1);
-    out += text.slice(i, m.index) + (fn(m[1], parseAttrs(text.slice(m.index + m[0].length, j))) ?? raw);
+    const ownLine = /(^|\n)[ \t]*$/.test(text.slice(Math.max(0, m.index - 80), m.index)) && /^[ \t]*(\n|$)/.test(text.slice(j + 1, j + 81));
+    out += text.slice(i, m.index) + (fn(m[1], parseAttrs(text.slice(m.index + m[0].length, j)), ownLine) ?? raw);
     i = j + 1;
     re.lastIndex = i;
   }
@@ -73,6 +74,13 @@ function codeComment(a: Record<string, string>): string {
 const inboxItem = (a: Record<string, string>) =>
   `\n\n<div class="cx-card cx-inbox"><b>${esc(a.title ?? "")}</b>${a.summary ? `<div class="cx-body">${inlineCode(a.summary)}</div>` : ""}</div>\n\n`;
 
+/** Any other `::name{…}` on its own line (e.g. ::browser-complete{title}): a quiet chip with its title, never raw markup. */
+function otherDirective(name: string, a: Record<string, string>): string {
+  const label = a.title ?? a.summary ?? a.text ?? name.replace(/-/g, " ");
+  const kind = a.title || a.summary || a.text ? name.replace(/-(complete|done|result)$/, "").replace(/-/g, " ") : "";
+  return `<span class="cx-git">${esc(label)}${kind ? ` <span class="cx-dim">· ${esc(kind)}</span>` : ""}</span>`;
+}
+
 /** `:::writing{…} body :::` as a quoted card with a header line. */
 function blocks(text: string): string {
   return text.replace(/:::([a-z][\w-]*)\{([^}]*)\}\s*([\s\S]*?)\s*:::/g, (_m, kind: string, attrs: string) => {
@@ -100,8 +108,8 @@ export function codexMarkup(text: string): string {
   if (text.includes("")) text = visualizations(text);
   if (text.includes(":::")) text = blocks(text);
   if (text.includes("::"))
-    text = replaceDirectives(text, "::", (name, a) =>
-      name.startsWith("git-") ? gitAction(name, a) : name === "code-comment" ? codeComment(a) : name === "inbox-item" ? inboxItem(a) : name === "codex-file-citation" ? fileCitation(a) : null,
+    text = replaceDirectives(text, "::", (name, a, ownLine) =>
+      name.startsWith("git-") ? gitAction(name, a) : name === "code-comment" ? codeComment(a) : name === "inbox-item" ? inboxItem(a) : name === "codex-file-citation" ? fileCitation(a) : ownLine ? otherDirective(name, a) : null,
     );
   if (text.includes("codex-file-citation")) text = replaceDirectives(text, ":", (name, a) => (name === "codex-file-citation" ? fileCitation(a) : null));
   return text;
