@@ -473,9 +473,14 @@ function BranchBlock({ c }: { c: Checkout }) {
         </span>
         {stage ? <span className={`sc-stage s-${stage}`}>{stage}</span> : <span className="muted">{g ? "no changes" : "checking…"}</span>}
       </div>
-      {g && (g.dirty > 0 || g.ahead > 0 || g.headTime) && (
+      {g && (g.dirty > 0 || g.ahead > 0 || g.stray || g.headTime) && (
         <div className="sc-facts">
           {g.dirty > 0 && <span>{num(g.dirty)} file{g.dirty === 1 ? "" : "s"} uncommitted</span>}
+          {!!g.stray && (
+            <span className="muted" title="Untracked files left in the worktree after its work merged (scratch, logs, mockups). Not part of the work.">
+              {num(g.stray)} stray untracked file{g.stray === 1 ? "" : "s"}
+            </span>
+          )}
           {g.ahead > 0 && (
             <span>
               {num(g.ahead)} commit{g.ahead === 1 ? "" : "s"} not in {g.onMain ? "origin" : "main"}

@@ -338,6 +338,8 @@ export interface GitInfo {
   headTime?: number;
   /** Uncommitted files. */
   dirty: number;
+  /** Untracked files left behind in a branch whose work is all merged (scratch, logs, mockups): not counted as uncommitted. */
+  stray?: number;
   /** Commits ahead of / behind the main branch. */
   ahead: number;
   behind: number;

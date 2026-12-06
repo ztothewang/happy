@@ -316,10 +316,16 @@ export class GitWatch {
       !onMain &&
       (baseSha ? !!head && !head.startsWith(baseSha) && !baseSha.startsWith(head) : ahead > 0 || (!!prev?.hadWork && prev.branch === branch));
     const base = new Set(baselineDirty ?? []);
-    const dirty = status ? status.split("\n").filter((l) => l && !base.has(l.slice(3)) && (!owns || owns(porcelainPath(l), root))).length : 0;
+    const changed = status ? status.split("\n").filter((l) => l && !base.has(l.slice(3)) && (!owns || owns(porcelainPath(l), root))) : [];
+    const untracked = changed.filter((l) => l.startsWith("??")).length;
+    // Untracked files don't block "merged": once every commit and every tracked edit is in main, what's left is
+    // scratch (commit logs, mockups, drafts). They're reported as stray instead of making the chat "uncommitted".
+    // On a branch that isn't merged they still count: new files not added yet are real work.
     const merged =
-      !onMain && !!head && ahead === 0 && dirty === 0 && (hadWork || (!baseSha && behind > 0)) &&
+      !onMain && !!head && ahead === 0 && changed.length === untracked && (hadWork || (!baseSha && behind > 0)) &&
       (await ok(cwd, ["merge-base", "--is-ancestor", "HEAD", ref]));
+    const dirty = merged ? 0 : changed.length;
+    const stray = merged && untracked ? untracked : undefined;
 
     const deploys: GitInfo["deploys"] = [];
     // Only components this branch actually changed count toward its deploy state (a frontend-only branch is
@@ -376,6 +382,7 @@ export class GitWatch {
       head: head ? head.slice(0, 10) : undefined,
       headTime,
       dirty,
+      stray,
       ahead,
       behind,
       onMain,
