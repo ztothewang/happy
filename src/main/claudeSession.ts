@@ -11,6 +11,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { mimeFor } from "./media.js";
 import { Session, clip, promptWithFiles, summarizeArgs, summarizeResult, type SessionHost } from "./session.js";
+import { accountEnv } from "./accounts.js";
 import type { ClaudePermissionMode, SessionMeta, TranscriptItem } from "../shared/types.js";
 
 /** Minimal async queue used as the streaming-input prompt for query(). */
@@ -141,6 +142,8 @@ export class ClaudeSession extends Session {
       prompt: this.input,
       options: {
         cwd: this.meta.cwd,
+        // The work account is its own Claude login folder; personal uses the default (~/.claude).
+        ...(this.meta.account === "work" ? { env: { ...(process.env as Record<string, string>), ...accountEnv("claude", "work") } } : {}),
         model: this.meta.model,
         resume: this.meta.forkOf ?? this.meta.engineSessionId,
         // A fork starts from the original conversation and gets its own id (the original is untouched).

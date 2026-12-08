@@ -11,6 +11,7 @@ const firstLine = (s: string) => {
   const l = s.split("\n").find((x) => x.trim()) ?? "";
   return l.length > 36 ? `${l.slice(0, 35)}…` : l;
 };
+import { accountEnv } from "./accounts.js";
 import type { SessionMeta, TranscriptItem } from "../shared/types.js";
 
 /**
@@ -47,7 +48,7 @@ export class CodexSession extends Session {
   constructor(meta: SessionMeta, items: TranscriptItem[], host: SessionHost, mcp?: CodexMcp) {
     super(meta, items, host);
     this.codex = new Codex({
-      env: { ...(process.env as Record<string, string>), ...(mcp ? { SESSION_HUB_TOKEN: mcp.token } : {}) },
+      env: { ...(process.env as Record<string, string>), ...accountEnv("codex", meta.account), ...(mcp ? { SESSION_HUB_TOKEN: mcp.token } : {}) },
       config: mcp
         ? {
             mcp_servers: {

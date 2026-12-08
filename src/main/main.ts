@@ -12,6 +12,7 @@ import { gitChanges, gitDiff, listFiles, readDir, readFileForPreview, resolveLin
 import { readCodexModels, readCursorModels } from "./limits.js";
 import { dropToken } from "./cloud.js";
 import { loadSettings, saveSettings, settings } from "./settings.js";
+import { workAccounts, workLoginCommand } from "./accounts.js";
 import { REMOTE_PORT, RemoteServer } from "./remote.js";
 import { tailscaleServe, tailscaleStatus, type TailscaleStatus } from "./tailscale.js";
 import { parseEvent, parseIssue } from "./assist.js";
@@ -22,7 +23,7 @@ import { listRoutines } from "./routines.js";
 import { projectConfig, setUserConfigDir } from "./projectConfig.js";
 import { codexPrices, refreshCodexPrices } from "./codexPrices.js";
 import { Terminals, plainText } from "./terminals.js";
-import type { AnalyticsQuery, BrowserEdit, BrowserMenu, BrowserState, DeployJob, SessionState } from "../shared/types.js";
+import type { AnalyticsQuery, BrowserEdit, BrowserMenu, BrowserState, DeployJob, Engine, SessionState } from "../shared/types.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -410,6 +411,8 @@ app.whenReady().then(async () => {
   app.on("before-quit", () => keepAwake(false));
 
   handle("settings:get", () => settings());
+  handle("accounts:work", () => workAccounts());
+  handle("accounts:login", (engine: Engine) => workLoginCommand(engine));
   handle("settings:save", (patch) => {
     const next = saveSettings(patch);
     hub.applySettings();

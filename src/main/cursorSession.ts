@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Session, clip, promptWithFiles, summarizeArgs, type SessionHost } from "./session.js";
+import { accountEnv } from "./accounts.js";
 import type { SessionMeta, TranscriptItem } from "../shared/types.js";
 
 /** Cursor's CLI ("agent" / "cursor-agent"), installed to ~/.local/bin by Cursor's installer. */
@@ -86,7 +87,7 @@ export class CursorSession extends Session {
   /** Run one turn; false if it failed hard (status already set). */
   private runTurn(prompt: string, live: () => boolean): Promise<boolean> {
     return new Promise((resolve) => {
-      const child = spawn(cursorBinary(), this.args(prompt), { cwd: this.meta.cwd, env: process.env, stdio: ["ignore", "pipe", "pipe"] });
+      const child = spawn(cursorBinary(), this.args(prompt), { cwd: this.meta.cwd, env: { ...process.env, ...accountEnv("cursor", this.meta.account) }, stdio: ["ignore", "pipe", "pipe"] });
       this.child = child;
       let stderr = "";
       let sawResult = false;

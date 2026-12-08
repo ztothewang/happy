@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRepo, useSettings } from "./settings";
-import type { ClaudePermissionMode, CodexSandbox, CursorMode, Engine, SessionState } from "../shared/types";
+import type { ClaudePermissionMode, CodexSandbox, CursorMode, Engine, SessionState, WorkAccounts } from "../shared/types";
 import { hub } from "./App";
 import { Composer } from "./Composer";
 
@@ -31,6 +31,9 @@ export function NewChat({ onCreated, dropZone }: { onCreated(s: SessionState): v
     }
   });
   const [creating, setCreating] = useState(false);
+  // Personal unless you pick work; work is only offered for providers whose work account is on and signed in.
+  const [work, setWork] = useState(false);
+  const [accounts, setAccounts] = useState<WorkAccounts | null>(null);
   // Start from Settings (default provider, its model, max permissions) until you change something here.
   const st = useSettings();
   const touched = useRef(false);
@@ -42,6 +45,12 @@ export function NewChat({ onCreated, dropZone }: { onCreated(s: SessionState): v
     setSandbox(st.bypass.sessions ? "danger-full-access" : "workspace-write");
     setCursorMode(st.bypass.sessions ? "full" : "default");
   }, [st]);
+
+  useEffect(() => {
+    void hub().workAccounts().then(setAccounts, () => {});
+  }, [st?.work]);
+  const canWork = !!accounts?.[engine].connected;
+  const account = work && canWork ? ("work" as const) : undefined;
 
   const pick = (e: Engine) => {
     touched.current = true;
@@ -81,6 +90,7 @@ export function NewChat({ onCreated, dropZone }: { onCreated(s: SessionState): v
           codexSandbox: engine === "codex" ? sandbox : undefined,
           cursorMode: engine === "cursor" ? cursorMode : undefined,
           worktree,
+          account,
         }),
       );
     } catch (e) {
@@ -103,6 +113,16 @@ export function NewChat({ onCreated, dropZone }: { onCreated(s: SessionState): v
             cursor
           </button>
         </div>
+        {canWork && (
+          <div className="seg" title={`Which ${engine} login this chat runs on. A chat keeps its account.`}>
+            <button className={!account ? "on" : ""} onClick={() => setWork(false)}>
+              personal
+            </button>
+            <button className={account ? "on" : ""} onClick={() => setWork(true)} title={accounts?.[engine].who}>
+              work
+            </button>
+          </div>
+        )}
         <button className={`wt-toggle ${worktree ? "on" : ""}`} onClick={toggleWorktree} title="Give this session its own git branch and worktree">
           <span className="wt-box">{worktree ? "✓" : ""}</span> own branch + worktree
         </button>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import type { TagDef, AppSettings, CodexThreadInfo, Engine, RemoteStatus } from "../shared/types";
+import type { TagDef, AppSettings, CodexThreadInfo, Engine, RemoteStatus, WorkAccounts } from "../shared/types";
+import { runInTerminal } from "./TerminalView";
 import { hub } from "./App";
 import { enablePush } from "./remote";
 import { useCodexModels, useCursorModels } from "./controlMenus";
@@ -396,6 +397,65 @@ function CodexPrices({ s }: { s: AppSettings }) {
 }
 
 /** App settings: which sections show, where agents get max permissions, default engine/models. */
+/** Work logins next to your personal ones. New chats offer "work" for a provider once it's on and signed in. */
+function WorkAccountsSection({ s }: { s: AppSettings }) {
+  const [acc, setAcc] = useState<WorkAccounts | null>(null);
+  const [key, setKey] = useState(s.work.cursorKey);
+  const refresh = () => void hub().workAccounts().then(setAcc, () => {});
+  useEffect(() => {
+    refresh();
+    // Signing in happens in the terminal: pick the result up when you come back.
+    window.addEventListener("focus", refresh);
+    const t = setInterval(refresh, 5000);
+    return () => (window.removeEventListener("focus", refresh), clearInterval(t));
+  }, [s.work]);
+  const save = (patch: Partial<AppSettings["work"]>) => void hub().saveSettings({ work: { ...s.work, ...patch } });
+  const signIn = async (e: Engine) => {
+    const cmd = await hub().workLoginCommand(e);
+    if (cmd) void runInTerminal(cmd, `sign in: work ${e}`);
+  };
+  return (
+    <section>
+      <h2>Work accounts</h2>
+      <p className="muted small">
+        A second login per provider, next to your personal one. New chats start on personal; once a work account is on and signed in, the new chat screen offers a personal / work switch for that provider. A chat keeps
+        the account it started on.
+      </p>
+      {ENGINES.map((e) => {
+        const a = acc?.[e];
+        return (
+          <div key={e} className="st-row">
+            <div>
+              <b>{e}</b>
+              <span className="muted small">
+                {!s.work[e] ? "off" : a?.connected ? `signed in${a.who && a.who !== "signed in" ? ` · ${a.who}` : ""}` : e === "cursor" ? "paste your work Cursor API key" : "not signed in yet"}
+              </span>
+            </div>
+            <div className="st-work">
+              {s.work[e] && e === "cursor" && (
+                <input
+                  id="work-cursor-key"
+                  type="password"
+                  placeholder="work API key"
+                  value={key}
+                  onChange={(x) => setKey(x.target.value)}
+                  onBlur={() => key !== s.work.cursorKey && save({ cursorKey: key.trim() })}
+                />
+              )}
+              {s.work[e] && e !== "cursor" && (
+                <button className="kb" onClick={() => void signIn(e)}>
+                  {a?.connected ? "switch account" : "sign in"}
+                </button>
+              )}
+              <Toggle id={`work-${e}`} on={s.work[e]} onChange={(v) => save({ [e]: v })} />
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 export function SettingsView() {
   const s = useSettings();
   const codex = useCodexModels();
@@ -425,6 +485,8 @@ export function SettingsView() {
         <ImportChats />
 
         <CodexPrices s={s} />
+
+        <WorkAccountsSection s={s} />
 
         <section>
           <h2>Sidebar</h2>

@@ -149,6 +149,8 @@ export function makeApi(invoke: Invoke, listen: Listen, extras: { pathForFile(fi
   remoteRemoveDevice: (id) => invoke("remote:removeDevice", id),
   settings: () => invoke("settings:get"),
   saveSettings: (patch) => invoke("settings:save", patch),
+  workAccounts: () => invoke("accounts:work"),
+  workLoginCommand: (engine) => invoke("accounts:login", engine),
   onSettings: (cb) => listen("settings:changed", cb),
   onFocusSession: (cb) => listen("hub:focusSession", cb),
   gmailStatus: () => invoke("gmail:status"),

@@ -1603,6 +1603,7 @@ export class Hub implements SessionHost {
       effort: input.effort || undefined,
       codexSandbox: input.engine === "codex" ? (input.codexSandbox ?? (max ? "danger-full-access" : "workspace-write")) : undefined,
       cursorMode: input.engine === "cursor" ? (input.cursorMode ?? (max ? "full" : "default")) : undefined,
+      account: input.account,
       isManager,
       linearIssue: input.linearIssue,
       engineSessionId: input.resumeId,
@@ -1614,6 +1615,7 @@ export class Hub implements SessionHost {
     };
     const s = this.instantiate(meta, []);
     if (input.resumeId) s.note(`Resuming ${input.engine} session ${input.resumeId}`);
+    if (meta.account === "work") s.note(`running on your work ${input.engine} account`);
     this.changed(s);
     // Same naming as worktree chats: one Haiku call for the title (no branch needed here).
     if (!isManager && !extra.isCloud && meta.titleSource === "auto" && input.prompt?.trim() && !input.resumeId)

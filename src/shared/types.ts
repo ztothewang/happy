@@ -32,6 +32,8 @@ export interface SessionMeta {
   /** Codex sandbox: workspace-write (default; .git stays read-only), danger-full-access (can commit/merge), read-only. */
   codexSandbox?: CodexSandbox;
   cursorMode?: CursorMode;
+  /** Which of your logins the agent runs on: undefined = personal, "work" = the work account (Settings). Fixed per chat. */
+  account?: "work";
   /** The chat this one was forked from (listed under it in the sidebar). */
   forkedFrom?: string;
   /** One of the Auto pipeline's agents (CI/CD, Deploy, QA): hidden from the sidebar, opened from the Auto page. */
@@ -860,7 +862,12 @@ export interface AppSettings {
   githubRepo: string;
   /** App zoom level (Chromium steps: 0 = 100%, each step ≈ 20%). */
   zoom?: number;
+  /** Work accounts next to your personal logins. Claude/Codex sign in separately; Cursor uses an API key. */
+  work: { claude: boolean; codex: boolean; cursor: boolean; cursorKey: string };
 }
+
+/** Per provider: turned on in Settings, and actually signed in (new chats offer "work" only then). */
+export type WorkAccounts = Record<Engine, { enabled: boolean; connected: boolean; who?: string }>;
 
 export interface RemoteDevice {
   id: string;
@@ -1139,6 +1146,8 @@ export interface CreateSessionInput {
   group?: string;
   /** Hidden context sent ahead of the first prompt (shown in the transcript without it). */
   context?: string;
+  /** Run on the work account instead of the personal one. */
+  account?: "work";
 }
 
 /** Spin a session off a Cloud item: "ask" = read-only investigation with the board's context, "fix" = coding session on its own branch. */
@@ -1404,6 +1413,10 @@ export interface HubApi {
   isRemote?: boolean;
   settings(): Promise<AppSettings>;
   saveSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
+  /** Work accounts: which are on and signed in. */
+  workAccounts(): Promise<WorkAccounts>;
+  /** The terminal command that signs a provider's work account in. */
+  workLoginCommand(engine: Engine): Promise<string>;
   onSettings(cb: (s: AppSettings) => void): () => void;
   /** A reminder notification was clicked: show this session. */
   onFocusSession(cb: (id: string) => void): () => void;

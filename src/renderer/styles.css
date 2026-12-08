@@ -2218,3 +2218,7 @@ pre.code { position: relative; }
 .g-stat.need { color: var(--warn); } .g-stat.need i { background: var(--warn); }
 .sidebar .g-panel .r:hover { background: var(--hover); }
 .sidebar .g-panel .r.on { background: var(--sel); }
+
+/* Settings → Work accounts: key field / sign-in button beside the toggle. */
+.st-work { display: flex; align-items: center; gap: 10px; }
+.st-work input { width: 180px; }

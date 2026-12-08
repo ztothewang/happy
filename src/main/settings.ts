@@ -22,6 +22,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   taskSource: "github",
   githubRepo: "",
   profile: { name: "", email: "", company: "", signoff: "", style: "" },
+  work: { claude: false, codex: false, cursor: false, cursorKey: "" },
 };
 
 let current: AppSettings = DEFAULT_SETTINGS;
@@ -51,6 +52,7 @@ function merge(raw: Partial<AppSettings>): AppSettings {
     codexPrices: raw.codexPrices,
     codexPricesAt: raw.codexPricesAt,
     zoom: raw.zoom,
+    work: { ...DEFAULT_SETTINGS.work, ...raw.work },
   };
 }
 
@@ -71,7 +73,7 @@ export function loadSettings(dataDir: string): AppSettings {
 export const settings = () => current;
 
 export function saveSettings(patch: Partial<AppSettings>): AppSettings {
-  current = merge({ ...current, ...patch, show: { ...current.show, ...patch.show }, bypass: { ...current.bypass, ...patch.bypass }, models: { ...current.models, ...patch.models }, remote: { ...current.remote, ...patch.remote }, profile: { ...current.profile, ...patch.profile } });
+  current = merge({ ...current, ...patch, show: { ...current.show, ...patch.show }, bypass: { ...current.bypass, ...patch.bypass }, models: { ...current.models, ...patch.models }, remote: { ...current.remote, ...patch.remote }, profile: { ...current.profile, ...patch.profile }, work: { ...current.work, ...patch.work } });
   if (file) {
     writeFileSync(`${file}.tmp`, JSON.stringify(current, null, 2));
     renameSync(`${file}.tmp`, file);
