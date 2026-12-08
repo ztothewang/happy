@@ -29,7 +29,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 // hubfile://local/<encoded absolute path> serves local files (images, PDFs) to the renderer.
 protocol.registerSchemesAsPrivileged([
-  { scheme: "hubfile", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
+  // corsEnabled: the spreadsheet view reads files with fetch() from the app page (a different origin).
+  { scheme: "hubfile", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } },
 ]);
 
 // Apps launched from Finder get a minimal PATH; agents need the user's real one (git, npm, brew…).
@@ -182,7 +183,11 @@ app.whenReady().then(async () => {
         return new Response(String((e as Error).message), { status: 404 });
       }
     }
-    return net.fetch(pathToFileURL(path).toString());
+    // Readable by fetch() from the app page, not only by <img>/<iframe> (spreadsheets are parsed in the page).
+    const r = await net.fetch(pathToFileURL(path).toString());
+    const headers = new Headers(r.headers);
+    headers.set("Access-Control-Allow-Origin", "*");
+    return new Response(r.body, { status: r.status, headers });
   });
 
   browsers = new BrowserManager(() => win, {
