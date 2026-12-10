@@ -242,6 +242,8 @@ export class Hub implements SessionHost {
   private routineTimer?: NodeJS.Timeout;
   private limitTimer?: NodeJS.Timeout;
   private gitChecked = new Map<string, number>();
+  /** A refresh that hit the throttle, run once the window passes (so the last change is never missed). */
+  private gitTrailing = new Map<string, ReturnType<typeof setTimeout>>();
   private gitWatch = new GitWatch();
   private gitTimer?: NodeJS.Timeout;
   private saveTimer?: NodeJS.Timeout;
@@ -1271,10 +1273,19 @@ export class Hub implements SessionHost {
     return this.usage[today()] ?? { tokens: 0, costUsd: 0 };
   }
 
-  /** Refresh branch / merge / deploy state for a session and every worktree linked to it (throttled per session). */
-  private refreshGit(s: Session, force = false) {
+  /**
+   * Refresh branch / merge / deploy state for a session and every worktree linked to it (throttled per session).
+   * Archived chats aren't polled, but get one `final` check when archived so they don't keep a stale state.
+   */
+  private refreshGit(s: Session, force = false, final = false) {
     const last = this.gitChecked.get(s.id) ?? 0;
-    if (isSystemSession(s.meta) || s.meta.archived || s.meta.preparing || (!force && Date.now() - last < 15_000)) return;
+    if (isSystemSession(s.meta) || (s.meta.archived && !final) || s.meta.preparing) return;
+    if (!force && Date.now() - last < 15_000) {
+      // Throttled: check again when the window ends, so a commit right after the previous check still shows.
+      if (!this.gitTrailing.has(s.id))
+        this.gitTrailing.set(s.id, setTimeout(() => (this.gitTrailing.delete(s.id), this.refreshGit(s)), 15_000 - (Date.now() - last) + 100));
+      return;
+    }
     this.gitChecked.set(s.id, Date.now());
     void (async () => {
       if (!s.meta.worktree?.removed) {
@@ -1425,6 +1436,14 @@ export class Hub implements SessionHost {
       for (const s of this.sessions.values()) this.refreshGit(s, true);
     };
     setTimeout(sweep, 1500);
+    // Archived chats that still show unfinished work get one fresh look at startup (archived before the final check existed).
+    setTimeout(() => {
+      for (const s of this.sessions.values()) {
+        if (!s.meta.archived) continue;
+        const all = [s.meta.git, ...(s.meta.linkedWorktrees ?? []).filter((w) => !w.removed).map((w) => w.git)];
+        if (all.some((g) => g && !g.merged && (g.dirty > 0 || g.ahead > 0))) this.refreshGit(s, true, true);
+      }
+    }, 20_000);
     this.gitTimer = setInterval(sweep, 60_000);
   }
 
@@ -1861,6 +1880,8 @@ export class Hub implements SessionHost {
     const s = this.get(id);
     if (isSystemSession(s.meta)) return;
     s.update({ archived: archived || undefined });
+    // Its git state stops updating once archived: take a last look now (e.g. archived right after a merge).
+    if (archived) this.refreshGit(s, true, true);
   }
 
   /**
