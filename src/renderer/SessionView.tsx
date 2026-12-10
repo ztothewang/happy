@@ -170,12 +170,12 @@ function ToolBlock({ items, cwd, showAll }: { items: TranscriptItem[]; cwd: stri
   );
 }
 
-function Line({ b, cwd, who, showTools, onSimplify, onPin, onWtf, onStatus, onTags, onReview, onCloseTicket, onContextMenu }: { b: Block; cwd: string; who: string; showTools: boolean; onSimplify?: () => Promise<void>; onPin?(v: boolean): void; onWtf?(): void; onStatus?(): void; onTags?(): Promise<void>; onReview?(): void; onCloseTicket?(): void; onContextMenu?(e: React.MouseEvent): void }) {
+function Line({ b, cwd, who, showTools, onSimplify, onPin, onWtf, onStatus, onDirty, onTags, onReview, onCloseTicket, onContextMenu }: { b: Block; cwd: string; who: string; showTools: boolean; onSimplify?: () => Promise<void>; onPin?(v: boolean): void; onWtf?(): void; onStatus?(): void; onDirty?(): void; onTags?(): Promise<void>; onReview?(): void; onCloseTicket?(): void; onContextMenu?(e: React.MouseEvent): void }) {
   const pane = usePane();
   if (b.kind === "tools") return <ToolBlock items={b.items} cwd={cwd} showAll={showTools} />;
   return (
     <div data-item={b.it.id} className={b.it.pinned ? "pinned-item" : undefined} onContextMenu={onContextMenu}>
-      <ItemLine it={b.it} who={who} openFile={(f) => pane.open({ kind: "file", path: f })} onSimplify={onSimplify} onPin={onPin} onWtf={onWtf} onStatus={onStatus} onTags={onTags} onReview={onReview} onCloseTicket={onCloseTicket} />
+      <ItemLine it={b.it} who={who} openFile={(f) => pane.open({ kind: "file", path: f })} onSimplify={onSimplify} onPin={onPin} onWtf={onWtf} onStatus={onStatus} onDirty={onDirty} onTags={onTags} onReview={onReview} onCloseTicket={onCloseTicket} />
     </div>
   );
 }
@@ -230,6 +230,10 @@ function TurnStatsLine({ items, index, onClose }: { items: TranscriptItem[]; ind
 const WTF_PROMPT =
   "Quick status check. In short plain bullets: what's been done so far, and what remains (including anything you need from me). No background, no code.";
 
+/** "uncommitted?" macro: is any of this chat's work not committed / merged yet. */
+const DIRTY_PROMPT =
+  "Are there any uncommitted or unmerged changes from this chat? Check git status in every checkout you worked in (worktrees included). Short answer: what's left and why, or say it's all clean.";
+
 /** "status" macro: just asks. */
 const STATUS_PROMPT = "Status?";
 
@@ -259,7 +263,7 @@ function CopyBtn({ text }: { text: string }) {
 }
 
 /** Assistant reply with an optional plain-language rewrite (shown by default once made) and a toggle. */
-function AssistantBody({ it, onSimplify, onPin, onWtf, onStatus, onTags, onReview, onCloseTicket }: { it: TranscriptItem; onSimplify?: () => Promise<void>; onPin?(v: boolean): void; onWtf?(): void; onStatus?(): void; onTags?(): Promise<void>; onReview?(): void; onCloseTicket?(): void }) {
+function AssistantBody({ it, onSimplify, onPin, onWtf, onStatus, onDirty, onTags, onReview, onCloseTicket }: { it: TranscriptItem; onSimplify?: () => Promise<void>; onPin?(v: boolean): void; onWtf?(): void; onStatus?(): void; onDirty?(): void; onTags?(): Promise<void>; onReview?(): void; onCloseTicket?(): void }) {
   const [showOriginal, setShowOriginal] = useState(false);
   const [tagging, setTagging] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -301,6 +305,11 @@ function AssistantBody({ it, onSimplify, onPin, onWtf, onStatus, onTags, onRevie
       {onStatus && (
         <button className="simplify" onClick={onStatus} title={`Send "${STATUS_PROMPT}"`}>
           status
+        </button>
+      )}
+      {onDirty && (
+        <button className="simplify" onClick={onDirty} title="Ask the agent whether any of its changes are still uncommitted or unmerged">
+          uncommitted?
         </button>
       )}
       {onReview && (
@@ -345,6 +354,7 @@ const ItemLine = memo(function ItemLine({
   onPin,
   onWtf,
   onStatus,
+  onDirty,
   onTags,
   onReview,
   onCloseTicket,
@@ -356,6 +366,7 @@ const ItemLine = memo(function ItemLine({
   onPin?(v: boolean): void;
   onWtf?(): void;
   onStatus?(): void;
+  onDirty?(): void;
   onTags?(): Promise<void>;
   onReview?(): void;
   onCloseTicket?(): void;
@@ -390,7 +401,7 @@ const ItemLine = memo(function ItemLine({
           {ts}
           <span className="who">{who}</span>
           <div className="body">
-            <AssistantBody it={it} onSimplify={onSimplify} onPin={onPin} onWtf={onWtf} onStatus={onStatus} onTags={onTags} onReview={onReview} onCloseTicket={onCloseTicket} />
+            <AssistantBody it={it} onSimplify={onSimplify} onPin={onPin} onWtf={onWtf} onStatus={onStatus} onDirty={onDirty} onTags={onTags} onReview={onReview} onCloseTicket={onCloseTicket} />
           </div>
         </div>
       );
@@ -690,6 +701,7 @@ export function SessionView({
             onPin={b.kind === "item" && (b.it.kind === "assistant" || b.it.kind === "user") ? (v) => void hub().pinItem(s.id, b.it.id, v) : undefined}
             onWtf={b.kind === "item" && b.it.kind === "assistant" && b.it.id === lastMsgId ? () => void hub().send(s.id, WTF_PROMPT) : undefined}
             onStatus={b.kind === "item" && b.it.kind === "assistant" && b.it.id === lastMsgId ? () => void hub().send(s.id, STATUS_PROMPT) : undefined}
+            onDirty={b.kind === "item" && b.it.kind === "assistant" && b.it.id === lastMsgId ? () => void hub().send(s.id, DIRTY_PROMPT) : undefined}
             onCloseTicket={b.kind === "item" && b.it.kind === "assistant" && b.it.id === lastMsgId && s.linearIssue ? () => void hub().send(s.id, closeTicketPrompt(s.linearIssue!)) : undefined}
             onReview={b.kind === "item" && b.it.kind === "assistant" && b.it.id === lastMsgId ? () => void hub().send(s.id, REVIEW_PROMPT) : undefined}
             onTags={
@@ -730,6 +742,9 @@ export function SessionView({
                 </button>
                 <button className="simplify" onClick={() => void hub().send(s.id, STATUS_PROMPT)} title={`Send "${STATUS_PROMPT}"`}>
                   status
+                </button>
+                <button className="simplify" onClick={() => void hub().send(s.id, DIRTY_PROMPT)} title="Ask the agent whether any of its changes are still uncommitted or unmerged">
+                  uncommitted?
                 </button>
               </div>
             </div>
