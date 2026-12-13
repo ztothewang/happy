@@ -153,3 +153,30 @@ export async function readCursorTier(): Promise<string | undefined> {
     });
   });
 }
+
+const rolloutPaths = new Map<string, string>();
+/**
+ * How full a Codex thread's context is (0–1), from the last token count in its rollout. Near full, the next turn
+ * compacts first, which can take minutes: hidden checks skip those chats so they never start one.
+ */
+export async function codexContextUse(threadId: string): Promise<number | undefined> {
+  try {
+    let path = rolloutPaths.get(threadId);
+    if (!path) {
+      path = (await newestRollouts(60)).find((p) => p.endsWith(`${threadId}.jsonl`));
+      if (!path) return undefined;
+      rolloutPaths.set(threadId, path);
+    }
+    const lines = (await tail(path)).split("\n");
+    for (let i = lines.length - 1; i >= 0; i--) {
+      if (!lines[i].includes('"token_count"')) continue;
+      try {
+        const info = JSON.parse(lines[i]).payload?.info;
+        const used = info?.last_token_usage?.input_tokens;
+        const max = info?.model_context_window;
+        if (used && max) return used / max;
+      } catch {}
+    }
+  } catch {}
+  return undefined;
+}

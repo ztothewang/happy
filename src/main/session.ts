@@ -182,8 +182,14 @@ export abstract class Session {
     return this.send(prompt, undefined, undefined, false);
   }
 
-  askHidden(prompt: string, timeoutMs = 90_000): Promise<string | undefined> {
-    if (this.status !== "idle" || this.hiddenTurn || this.held || this.hasLiveTasks || !this.turnSettled) return Promise.resolve(undefined);
+  /** The engine's context is close enough to full that the next turn compacts first (slow): no hidden checks then. */
+  protected async contextNearlyFull(): Promise<boolean> {
+    return false;
+  }
+
+  async askHidden(prompt: string, timeoutMs = 90_000): Promise<string | undefined> {
+    if (await this.contextNearlyFull()) return undefined;
+    if (this.status !== "idle" || this.hiddenTurn || this.held || this.hasLiveTasks || !this.turnSettled) return undefined;
     return new Promise((resolve) => {
       const finish = (text: string | undefined) => {
         clearTimeout(timer);

@@ -12,6 +12,7 @@ const firstLine = (s: string) => {
   return l.length > 36 ? `${l.slice(0, 35)}…` : l;
 };
 import { accountEnv } from "./accounts.js";
+import { codexContextUse } from "./limits.js";
 import type { SessionMeta, TranscriptItem } from "../shared/types.js";
 
 /**
@@ -282,6 +283,11 @@ export class CodexSession extends Session {
   }
 
   /** Stop now: abort the process, drop anything queued before the stop, and free the session immediately. */
+  protected async contextNearlyFull() {
+    const id = this.meta.engineSessionId;
+    return !!id && ((await codexContextUse(id)) ?? 0) > 0.8;
+  }
+
   async interrupt() {
     if (!this.running) return;
     this.runId++;
