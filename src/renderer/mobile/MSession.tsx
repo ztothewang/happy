@@ -360,7 +360,7 @@ export function MSession({ s, onBack, title, send, placeholder }: { s: SessionSt
           title={
             <span className="mx-title-stack">
               <span>{title ?? s.title}</span>
-              {busy ? <small className="run">working…</small> : s.status === "needs_permission" ? <small className="need">needs you</small> : s.status === "error" ? <small className="bad">stopped</small> : null}
+              {busy ? <small className="run">{s.compacting ? "compacting context…" : "working…"}</small> : s.status === "needs_permission" ? <small className="need">needs you</small> : s.status === "error" ? <small className="bad">stopped</small> : null}
             </span>
           }
           right={

@@ -1027,6 +1027,8 @@ export interface NextStep {
 
 export interface SessionState extends SessionMeta {
   status: SessionStatus;
+  /** When the agent started compacting its context (the turn waits on it; can take minutes). */
+  compacting?: number;
   /** Next steps for the latest reply (gone once you send anything). */
   nextSteps?: NextStep[];
   items: TranscriptItem[];

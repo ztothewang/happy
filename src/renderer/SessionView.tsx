@@ -798,7 +798,7 @@ export function SessionView({
           <div className="ln">
             <span className="ts" />
             <span className="who" />
-            <span className="working">working…</span>
+            <span className="working">{s.compacting ? <Compacting since={s.compacting} /> : "working…"}</span>
           </div>
         )}
         <AgentTasks s={s} />
@@ -837,5 +837,20 @@ export function SessionView({
         placeholder={placeholder ?? (busy ? "queue a message, or / for commands" : "message, or / for commands")}
       />
     </>
+  );
+}
+
+/** "compacting context… 1m 12s": the agent is shrinking a full conversation before it can answer (can take minutes). */
+function Compacting({ since }: { since: number }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const sec = Math.max(0, Math.round((Date.now() - since) / 1000));
+  return (
+    <span title="The conversation filled the context window, so the agent is summarizing it before it continues. This can take a few minutes; stopping or resending starts it over.">
+      compacting context… {sec >= 60 ? `${Math.floor(sec / 60)}m ${sec % 60}s` : `${sec}s`}
+    </span>
   );
 }

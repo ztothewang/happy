@@ -207,8 +207,11 @@ export class CodexSession extends Session {
       // Watchdog: surface a silent Codex instead of looking stuck forever.
       let lastEvent = Date.now();
       let warned = false;
+      // Codex has no compaction event: a turn starting with the context nearly full compacts first (minutes, no output).
+      const started = lastEvent;
+      void this.contextNearlyFull(0.85).then((full) => full && live() && lastEvent === started && this.setCompacting(true));
       const watchdog = setInterval(() => {
-        if (live() && !warned && Date.now() - lastEvent > 120_000) {
+        if (live() && !warned && Date.now() - lastEvent > (this.compactingSince ? 600_000 : 120_000)) {
           warned = true;
           this.addItem({ kind: "error", text: "Codex hasn't produced any output for 2 minutes.\nPress Stop to cancel this turn, or keep waiting." });
         }
@@ -218,6 +221,7 @@ export class CodexSession extends Session {
         for await (const ev of events) {
           if (!live()) break;
           lastEvent = Date.now();
+          if (ev.type.startsWith("item.")) this.setCompacting(false);
           switch (ev.type) {
             case "thread.started":
               this.meta.engineSessionId = ev.thread_id;
@@ -283,9 +287,9 @@ export class CodexSession extends Session {
   }
 
   /** Stop now: abort the process, drop anything queued before the stop, and free the session immediately. */
-  protected async contextNearlyFull() {
+  protected async contextNearlyFull(over = 0.8) {
     const id = this.meta.engineSessionId;
-    return !!id && ((await codexContextUse(id)) ?? 0) > 0.8;
+    return !!id && ((await codexContextUse(id)) ?? 0) > over;
   }
 
   async interrupt() {

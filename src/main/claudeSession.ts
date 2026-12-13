@@ -306,7 +306,10 @@ export class ClaudeSession extends Session {
           const m = msg as any;
           this.activityAt = Date.now();
           if (this.tasks.delete(m.task_id)) this.touch();
+        } else if (msg.subtype === "status") {
+          this.setCompacting((msg as any).status === "compacting");
         } else if (msg.subtype === "compact_boundary") {
+          this.setCompacting(false);
           this.addItem({ kind: "system", text: "Conversation compacted" });
         }
         return;

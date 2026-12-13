@@ -304,6 +304,14 @@ export abstract class Session {
     }
   }
 
+  /** The agent is compacting its context before it can go on (shown in the chat; cleared when the turn moves on). */
+  protected compactingSince?: number;
+  protected setCompacting(on: boolean) {
+    if (!!this.compactingSince === on) return;
+    this.compactingSince = on ? Date.now() : undefined;
+    this.touch();
+  }
+
   /** Next queued message once the turn ends. */
   private flushQueued() {
     if (this.holdFlush || !this.queued.length || this.status !== "idle" || this.hiddenTurn) return;
@@ -335,6 +343,7 @@ export abstract class Session {
     return {
       ...this.meta,
       status: this.hiddenTurn ? "idle" : this.status,
+      compacting: this.hiddenTurn ? undefined : this.compactingSince,
       items: this.items.some((i) => i.kind === "assistant" && isCheckAnswer(i.text)) ? (this.items = this.items.filter((i) => !(i.kind === "assistant" && isCheckAnswer(i.text)))) : this.items,
       pending: this.pending,
       costUsd: this.costUsd,
@@ -379,6 +388,7 @@ export abstract class Session {
       return;
     }
     if (this.status === status) return;
+    if (status !== "running") this.compactingSince = undefined;
     this.status = status;
     // Active time: a turn runs from first "running" until idle/error (permission waits included).
     if (status === "running") this.startTurn();
