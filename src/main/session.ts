@@ -200,6 +200,27 @@ export abstract class Session {
     });
   }
 
+  /**
+   * You sent something while a hidden check (next steps, tags) was running: drop the check and stop its turn, so
+   * your message goes now instead of waiting behind it (or getting caught up in it).
+   */
+  private async cancelHidden() {
+    const h = this.hiddenTurn;
+    if (!h) return;
+    // Marked failed, the interrupt's "idle" ends the hidden turn without an answer (and its "Interrupted" line stays hidden).
+    h.failed = true;
+    this.holdFlush = true;
+    try {
+      await this.interrupt();
+    } catch {
+    } finally {
+      this.holdFlush = false;
+    }
+    if (this.hiddenTurn === h) h.done(undefined);
+    // The agent ran a real turn ahead of the check: keep what it said.
+    for (const [id, text] of h.texts) if (!isCheckAnswer(text) && !this.items.some((i) => i.id === id)) this.items.push({ id, kind: "assistant", text, ts: Date.now() });
+  }
+
   private clearNextSteps() {
     if (this.nextSteps) this.nextSteps = undefined;
   }
@@ -212,6 +233,8 @@ export abstract class Session {
       this.held.push({ text, images, files });
       return;
     }
+    // A hidden check never makes you wait: it's dropped and your message goes now.
+    if (this.hiddenTurn) await this.cancelHidden();
     // While a turn runs, messages wait in a queue you can edit, take back, or push through ("send now").
     if (this.status === "running" || this.status === "needs_permission" || this.hiddenTurn) {
       this.queued.push({ id: randomUUID(), text, images: images?.length ? images : undefined, files: files?.length ? files : undefined, at: Date.now() });
@@ -252,7 +275,8 @@ export abstract class Session {
     if (i < 0) throw new Error("Already sent");
     const [m] = this.queued.splice(i, 1);
     this.touch();
-    if (this.status === "running" && !this.steers) {
+    if (this.hiddenTurn) await this.cancelHidden();
+    else if (this.status === "running" && !this.steers) {
       this.holdFlush = true;
       try {
         await this.interrupt();
@@ -265,6 +289,7 @@ export abstract class Session {
 
   /** Stop pressed: end the turn but keep queued messages waiting (they go after your next message's turn, or via send now). */
   async stopTurn() {
+    if (this.hiddenTurn) return this.cancelHidden();
     this.holdFlush = true;
     try {
       await this.interrupt();
