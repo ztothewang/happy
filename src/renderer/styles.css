@@ -196,7 +196,14 @@ table.tools td.detail { white-space: normal; padding: 0 0 6px; border-top: 0; }
 .thumb img { display: block; max-width: min(480px, 100%); max-height: 320px; object-fit: contain; }
 .md img { cursor: zoom-in; }
 .lightbox { position: fixed; inset: 0; z-index: 1000; background: rgba(8, 10, 14, 0.82); display: flex; align-items: center; justify-content: center; padding: 32px; cursor: zoom-out; }
-.lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); cursor: default; }
+.lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); cursor: zoom-in; transform-origin: center; will-change: transform; user-select: none; -webkit-user-drag: none; touch-action: none; }
+.lightbox { touch-action: none; overflow: hidden; }
+.lightbox.lb-zoomed, .lightbox.lb-zoomed img { cursor: grab; }
+.lightbox.lb-zoomed:active, .lightbox.lb-zoomed:active img { cursor: grabbing; }
+.lb-bar { position: absolute; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 9px; background: rgba(30, 33, 40, 0.85); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); cursor: default; }
+.lb-bar button { height: 28px; min-width: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: #e8eaee; display: flex; align-items: center; justify-content: center; cursor: pointer; font: 12px var(--fm); }
+.lb-bar button:hover { background: rgba(255, 255, 255, 0.12); }
+.lb-pct { min-width: 52px !important; }
 .lb-x { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.14); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .link-cards { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 2px; }
 .link-card { display: flex; gap: 10px; max-width: 520px; padding: 0; border: 1px solid var(--div); border-left: 3px solid var(--accent); border-radius: 6px; overflow: hidden; background: var(--raise); color: inherit; text-align: left; cursor: pointer; font: inherit; }
@@ -2210,6 +2217,10 @@ pre.code { position: relative; }
 .sidebar .g-panel .gh { font: 600 12px var(--f); color: var(--fg); padding: 7px 8px 5px; cursor: pointer; }
 .sidebar .g-panel.g-closed .gh { padding-bottom: 7px; }
 .sidebar .g-panel .gh:hover .gh-title { color: var(--fg); }
+/* Group headers stay pinned while you scroll through a long group, so you can fold it from anywhere. */
+.sidebar .g-panel:not(.g-closed) > .gh { position: sticky; top: 0; z-index: 3; background: color-mix(in srgb, var(--gc, var(--dim2)) var(--gtint), var(--side)); border-radius: 9px 9px 0 0; }
+.sidebar .section-wrap.drop-before { box-shadow: 0 -2px 0 0 var(--accent); }
+.sidebar .section-wrap.drop-after { box-shadow: 0 2px 0 0 var(--accent); }
 .g-swatch { width: 8px; height: 8px; border-radius: 3px; background: var(--gc, var(--dim2)); flex-shrink: 0; }
 .section-wrap:not(.g-panel) .g-swatch { display: none; }
 .g-stat { display: inline-flex; align-items: center; gap: 4px; font: 500 10.5px var(--fm); }

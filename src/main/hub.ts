@@ -2250,6 +2250,13 @@ export class Hub implements SessionHost {
     this.groupsChanged();
   }
 
+  reorderGroups(ids: string[]) {
+    const byId = new Map(this.groupList.map((g) => [g.id, g]));
+    const listed = ids.map((id) => byId.get(id)).filter((g): g is SessionGroup => !!g);
+    this.groupList = [...new Set([...listed, ...this.groupList])];
+    this.groupsChanged();
+  }
+
   setGroupCollapsed(groupId: string, collapsed: boolean) {
     this.groupList = this.groupList.map((g) => (g.id === groupId ? { ...g, collapsed } : g));
     this.groupsChanged();

@@ -1270,6 +1270,8 @@ export interface HubApi {
   deleteGroup(groupId: string): Promise<void>;
   setGroupCollapsed(groupId: string, collapsed: boolean): Promise<void>;
   setGroupColor(groupId: string, color: string | null): Promise<void>;
+  /** Put the groups in this order (ids not listed keep their place at the end). */
+  reorderGroups(ids: string[]): Promise<void>;
   onGroups(cb: (g: SessionGroup[]) => void): () => void;
   autoState(): Promise<AutoState>;
   autoAdd(ids: string[]): Promise<void>;

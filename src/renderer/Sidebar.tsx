@@ -7,13 +7,16 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { inBackground, isClosedIssue, isSystemSession } from "../shared/types";
 import type { GitDeploy, GitInfo, Overview, SessionGroup, SessionState, CloudSnapshot, CalendarEvent, Inbox, TaskList } from "../shared/types";
 import { hub } from "./App";
-import { useMenu } from "./Menu";
+import { useMenu, type MenuItem } from "./Menu";
 import { engineCode, relTime, lastMessageAt, num } from "./models";
 import { sessionMenuItems } from "./sessionMenu";
 import { useSettings } from "./settings";
 import { useToast } from "./toast";
 
 export const DRAG_TYPE = "application/x-session-id";
+/** Dragging a group (or General) by its header to reorder the sections. */
+const GROUP_DRAG = "application/x-happy-group";
+const GENERAL = "__general__";
 const STATUS_ALIASES: Record<string, string> = { running: "running", waiting: "needs_permission", error: "error", failed: "error", idle: "idle" };
 
 /** Filter syntax: free text matches titles; tag:x, is:running|waiting|error|idle|background or a stage (is:qa, is:done, is:merged…), eng:cc|cx. */
@@ -682,29 +685,61 @@ function Group(props: {
   needs?: number;
   /** No header (ungrouped chats when there are no groups). */
   bare?: boolean;
+  /** Set for sections that can be reordered by dragging the header: its id, and what to do when another one is dropped on it. */
+  sectionId?: string;
+  onSectionDrop?(id: string, after: boolean): void;
   children: React.ReactNode;
 }) {
   const [over, setOver] = useState(false);
+  const [place, setPlace] = useState<"before" | "after" | null>(null);
+  const reorderable = !!props.sectionId && !!props.onSectionDrop;
   const running = props.members.filter((m) => m.status === "running" || m.preparing).length;
   return (
     <div
-      className={`section-wrap ${props.bare ? "" : "g-panel"} ${props.collapsed ? "g-closed" : ""} ${over ? "drop-over" : ""}`}
+      className={`section-wrap ${props.bare ? "" : "g-panel"} ${props.collapsed ? "g-closed" : ""} ${over ? "drop-over" : ""} ${place ? `drop-${place}` : ""}`}
       style={props.color ? ({ ["--gc" as string]: props.color } as React.CSSProperties) : undefined}
       onDragOver={(e) => {
+        if (reorderable && e.dataTransfer.types.includes(GROUP_DRAG)) {
+          e.preventDefault();
+          const r = e.currentTarget.getBoundingClientRect();
+          // Over a tall open section, only its header half counts as "before".
+          const mid = Math.min(r.top + r.height / 2, r.top + 40);
+          setPlace(e.clientY < mid ? "before" : "after");
+          return;
+        }
         if (!props.onDropSession || !e.dataTransfer.types.includes(DRAG_TYPE)) return;
         e.preventDefault();
         setOver(true);
       }}
       onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false);
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) (setOver(false), setPlace(null));
       }}
       onDrop={(e) => {
+        const where = place;
         setOver(false);
+        setPlace(null);
+        const g = e.dataTransfer.getData(GROUP_DRAG);
+        if (g) {
+          e.preventDefault();
+          if (g !== props.sectionId) props.onSectionDrop?.(g, where === "after");
+          return;
+        }
         const id = e.dataTransfer.getData(DRAG_TYPE);
         if (id) props.onDropSession?.(id);
       }}
     >
-      {!props.bare && <div className="gh" onClick={props.onToggle} onContextMenu={props.onContext}>
+      {!props.bare && <div
+        className="gh"
+        onClick={props.onToggle}
+        onContextMenu={props.onContext}
+        draggable={reorderable && !props.renaming}
+        onDragStart={(e) => {
+          if (!props.sectionId) return;
+          e.stopPropagation();
+          e.dataTransfer.setData(GROUP_DRAG, props.sectionId);
+          e.dataTransfer.effectAllowed = "move";
+        }}
+      >
         {props.onToggle && <span className={`caret-icon ${props.collapsed ? "" : "open"}`}>›</span>}
         <span className="g-swatch" />
         {props.renaming ? (
@@ -842,6 +877,35 @@ export function Sidebar(props: {
     return () => (window.removeEventListener("dragstart", start), window.removeEventListener("dragend", end), window.removeEventListener("drop", end));
   }, []);
 
+  // Section order: the groups in their saved order, with General slotted in after `generalAfter` (null = first).
+  const [generalAfter, setGeneralAfter] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem("happy.sidebar.generalAfter");
+    } catch {
+      return null;
+    }
+  });
+  const order = (() => {
+    const ids = props.groups.map((g) => g.id);
+    ids.splice(generalAfter ? ids.indexOf(generalAfter) + 1 : 0, 0, GENERAL);
+    return ids;
+  })();
+  /** Move section `id` next to section `target` (before it, or after it). */
+  const placeSection = (id: string, target: string, after: boolean) => {
+    if (id === target) return;
+    const next = order.filter((x) => x !== id);
+    next.splice(next.indexOf(target) + (after ? 1 : 0), 0, id);
+    const gi = next.indexOf(GENERAL);
+    const ga = gi > 0 ? next[gi - 1] : null;
+    setGeneralAfter(ga);
+    try {
+      if (ga) localStorage.setItem("happy.sidebar.generalAfter", ga);
+      else localStorage.removeItem("happy.sidebar.generalAfter");
+    } catch {}
+    const groupIds = next.filter((x) => x !== GENERAL);
+    if (groupIds.join() !== props.groups.map((g) => g.id).join()) void hub().reorderGroups(groupIds);
+  };
+
   const gridIds = useGrid();
   // General has no header (so nothing to fold) when it is the only section.
   const generalBare = !props.groups.some((g) => chats.some((x) => x.groupId === g.id)) && !routines.length;
@@ -849,8 +913,11 @@ export function Sidebar(props: {
   const [picked, setPicked] = useState<string[]>([]);
   const anchor = useRef<string | null>(null);
   const shownOrder = [
-    ...(generalOpen || filtering || generalBare ? nestForks(ungrouped) : []),
-    ...props.groups.flatMap((g) => (g.collapsed && !filtering ? [] : nestForks(chats.filter((x) => x.groupId === g.id)))),
+    ...order.flatMap((id) => {
+      if (id === GENERAL) return generalOpen || filtering || generalBare ? nestForks(ungrouped) : [];
+      const g = props.groups.find((x) => x.id === id)!;
+      return g.collapsed && !filtering ? [] : nestForks(chats.filter((x) => x.groupId === g.id));
+    }),
     ...(routinesOpen || filtering ? nestForks(routines) : []),
     ...(showArchived || filtering ? nestForks(archShown) : []),
   ].map((x) => x.s.id);
@@ -882,10 +949,31 @@ export function Sidebar(props: {
     toast(`added ${ids.length} chat${ids.length === 1 ? "" : "s"} to the chat grid`);
     setPicked([]);
   };
-  const multiMenu = (ids: string[]) => [
+  const moveAll = (ids: string[], groupId: string | null) => {
+    void Promise.all(ids.map((id) => hub().moveToGroup(id, groupId)));
+    const name = groupId ? props.groups.find((g) => g.id === groupId)?.name ?? "the new group" : "General";
+    toast(`moved ${ids.length} chat${ids.length === 1 ? "" : "s"} to ${name}`);
+    setPicked([]);
+  };
+  const archiveAll = (ids: string[]) => {
+    const live = ids.filter((id) => !props.sessions.find((x) => x.id === id)?.archived && !props.sessions.find((x) => x.id === id)?.isManager);
+    void Promise.all(live.map((id) => hub().setArchived(id, true)));
+    toast(`archived ${live.length} chat${live.length === 1 ? "" : "s"}`, { label: "Undo", run: () => void Promise.all(live.map((id) => hub().setArchived(id, false))) });
+    setPicked([]);
+  };
+  const groupChoices = (ids: string[]): MenuItem[] => [
+    { label: "General", onSelect: () => moveAll(ids, null) },
+    ...props.groups.map((g) => ({ label: g.name, onSelect: () => moveAll(ids, g.id) })),
+    { type: "separator" },
+    { type: "input", placeholder: "New group…", onSubmit: async (name: string) => moveAll(ids, (await hub().createGroup(name)).id) },
+  ];
+  const multiMenu = (ids: string[]): MenuItem[] => [
     { label: `New chat about ${ids.length === 1 ? "this chat" : `these ${ids.length} chats`}`, hint: "it reads up, then waits", onSelect: () => void chatAbout(ids) },
     { label: "Add to chat grid", onSelect: () => addToGrid(ids) },
     { label: "Add to Auto", hint: "the pipeline", onSelect: () => void hub().autoAdd(ids).then(() => (toast(`added ${ids.length} chat${ids.length === 1 ? "" : "s"} to Auto`), setPicked([]))) },
+    { type: "separator" as const },
+    { label: "Move to group", submenu: groupChoices(ids) },
+    { label: `Archive ${ids.length} chats`, onSelect: () => archiveAll(ids) },
     { type: "separator" as const },
     { label: "Clear selection", hint: "esc", onSelect: () => setPicked([]) },
   ];
@@ -939,6 +1027,41 @@ export function Sidebar(props: {
     />
   );
 
+  const toggleGeneral = () => {
+    setGeneralOpen(!generalOpen);
+    try {
+      localStorage.setItem("happy.sidebar.general", generalOpen ? "0" : "1");
+    } catch {}
+  };
+  // Move up / down among the sections you can see (empty groups are hidden).
+  const visibleOrder = order.filter((id) => id === GENERAL || chats.some((x) => x.groupId === id));
+  const moveItems = (id: string): MenuItem[] => {
+    const i = visibleOrder.indexOf(id);
+    const items: MenuItem[] = [];
+    if (i > 0) items.push({ label: "Move up", onSelect: () => placeSection(id, visibleOrder[i - 1], false) });
+    if (i >= 0 && i < visibleOrder.length - 1) items.push({ label: "Move down", onSelect: () => placeSection(id, visibleOrder[i + 1], true) });
+    return items;
+  };
+  const generalSection = (
+        <Group
+          key={GENERAL}
+          title="General"
+          color={GENERAL_COLOR}
+          needs={needsYou(ungrouped)}
+          bare={generalBare}
+          members={ungrouped}
+          collapsed={!generalOpen && !filtering && !generalBare}
+          onToggle={toggleGeneral}
+          onDropSession={(id) => hub().moveToGroup(id, null)}
+          sectionId={GENERAL}
+          onSectionDrop={(id, after) => placeSection(id, GENERAL, after)}
+          onContext={(e) => menu.atMouse(e, [{ label: generalOpen ? "Collapse" : "Expand", onSelect: toggleGeneral }, ...moveItems(GENERAL)])}
+        >
+          {rows(ungrouped)}
+          {live.length === 0 && <div className="drop-hint">{filtering ? "no matches" : "no sessions yet"}</div>}
+        </Group>
+  );
+
   return (
     <aside className="sidebar" style={{ width: props.width }} onDragStart={() => onHover(null)} onScroll={() => onHover(null)}>
       <div className="filter">
@@ -983,26 +1106,9 @@ export function Sidebar(props: {
             <Plus size={14} />
           </button>
         </div>
-        <Group
-          title="General"
-          color={GENERAL_COLOR}
-          needs={needsYou(ungrouped)}
-          bare={generalBare}
-          members={ungrouped}
-          collapsed={!generalOpen && !filtering && !generalBare}
-          onToggle={() => {
-            setGeneralOpen(!generalOpen);
-            try {
-              localStorage.setItem("happy.sidebar.general", generalOpen ? "0" : "1");
-            } catch {}
-          }}
-          onDropSession={(id) => hub().moveToGroup(id, null)}
-        >
-          {rows(ungrouped)}
-          {live.length === 0 && <div className="drop-hint">{filtering ? "no matches" : "no sessions yet"}</div>}
-        </Group>
-
-        {props.groups.map((g) => {
+        {order.map((id) => {
+          if (id === GENERAL) return generalSection;
+          const g = props.groups.find((x) => x.id === id)!;
           const members = chats.filter((s) => s.groupId === g.id);
           // Empty groups stay out of the way; they show up as drop targets while you drag a chat.
           if (!members.length && (filtering || !dragging)) return null;
@@ -1016,6 +1122,8 @@ export function Sidebar(props: {
               collapsed={g.collapsed && !filtering}
               onToggle={() => hub().setGroupCollapsed(g.id, !g.collapsed)}
               onDropSession={(id) => hub().moveToGroup(id, g.id)}
+              sectionId={g.id}
+              onSectionDrop={(id, after) => placeSection(id, g.id, after)}
               renaming={renamingGroup === g.id}
               onRename={(name) => {
                 if (name) void hub().renameGroup(g.id, name);
@@ -1023,6 +1131,7 @@ export function Sidebar(props: {
               }}
               onContext={(e) =>
                 menu.atMouse(e, [
+                  { label: g.collapsed ? "Expand" : "Collapse", onSelect: () => void hub().setGroupCollapsed(g.id, !g.collapsed) },
                   { label: "Rename group", onSelect: () => setRenamingGroup(g.id) },
                   {
                     label: "Color",
@@ -1032,6 +1141,8 @@ export function Sidebar(props: {
                       { label: "Automatic", checked: !g.color, onSelect: () => void hub().setGroupColor(g.id, null) },
                     ],
                   },
+                  ...moveItems(g.id),
+                  { type: "separator" as const },
                   { label: "Delete group", danger: true, hint: "keeps sessions", onSelect: () => hub().deleteGroup(g.id) },
                 ])
               }
@@ -1103,6 +1214,8 @@ export function Sidebar(props: {
             New chat about these
           </button>
           <button onClick={() => addToGrid(picked)}>Add to grid</button>
+          <button onClick={(e) => menu.atMouse(e, groupChoices(picked))}>Group</button>
+          <button onClick={() => archiveAll(picked)}>Archive</button>
           <button className="pick-x" onClick={() => setPicked([])} title="Clear (esc)">
             ×
           </button>
