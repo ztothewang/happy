@@ -454,7 +454,13 @@ function FileView({ path, line, cwd, sessionId }: { path: string; line?: number;
     return (
       <div className="file">
         {header}
-        <SheetView path={path} v={reload} editing={editing} onSave={sessionId ? (text) => hub().writeFile(sessionId, path, text) : undefined} />
+        <SheetView
+          path={path}
+          v={reload}
+          editing={editing}
+          onSave={sessionId ? (text) => hub().writeFile(sessionId, path, text) : undefined}
+          onClose={() => (setEditing(false), setReload((n) => n + 1))}
+        />
       </div>
     );
   if (c.kind === "pdf")
