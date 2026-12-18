@@ -2234,9 +2234,9 @@ pre.code { position: relative; }
 .st-work { display: flex; align-items: center; gap: 10px; }
 .st-work input { width: 180px; }
 
-/* CSV editing in the table view */
-.sheet-grid:focus { outline: none; }
-.sheet-grid td.cell-on { box-shadow: inset 0 0 0 2px var(--accent); }
-.sheet-grid td.cell-edit { padding: 0; box-shadow: inset 0 0 0 2px var(--accent); }
-.sheet-grid td.cell-edit input { width: 100%; min-width: 80px; box-sizing: border-box; border: 0; outline: none; background: var(--bg); color: var(--fg); font: inherit; padding: 3px 6px; }
-.sheet-edit-bar { display: flex; align-items: center; gap: 10px; padding: 4px 10px; font-size: 12px; border-bottom: 1px solid var(--div); }
+/* CSV edit mode: every cell is a text box */
+.sheet-grid td.cell-in { padding: 0; }
+.sheet-grid td.cell-in input { display: block; width: 100%; min-width: 90px; box-sizing: border-box; border: 0; outline: none; background: transparent; color: var(--fg); font: inherit; padding: 3px 8px; }
+.sheet-grid td.cell-in:focus-within { box-shadow: inset 0 0 0 2px var(--accent); background: var(--bg); }
+.sheet-edit-bar { display: flex; align-items: center; gap: 12px; padding: 4px 10px; font-size: 12px; border-bottom: 1px solid var(--div); }
+.sheet-save { margin-left: auto; }

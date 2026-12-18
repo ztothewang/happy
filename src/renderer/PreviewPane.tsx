@@ -396,7 +396,15 @@ function FileView({ path, line, cwd, sessionId }: { path: string; line?: number;
   const header = (
     <FileHeader path={path} cwd={cwd} onReload={() => setReload((n) => n + 1)}>
       {c?.kind === "text" && sessionId && (
-        <button className="link-btn" onClick={() => setEditing(!editing)} title={editing ? "Back to the read-only view" : "Edit this file here (⌘S saves)"}>
+        <button
+          className="link-btn"
+          onClick={() => {
+            // Leaving the table editor: show the saved file fresh.
+            if (editing && isCsv && asTable) setReload((n) => n + 1);
+            setEditing(!editing);
+          }}
+          title={editing ? "Back to the read-only view" : isCsv && asTable ? "Type into the cells; it saves as you go" : "Edit this file here (⌘S saves)"}
+        >
           {editing ? "done" : "edit"}
         </button>
       )}
@@ -424,7 +432,7 @@ function FileView({ path, line, cwd, sessionId }: { path: string; line?: number;
   );
 
   if (!c) return <div className="file">{header}</div>;
-  if (editing && c.kind === "text")
+  if (editing && c.kind === "text" && !(isCsv && asTable))
     return (
       <div className="file">
         {header}
@@ -446,7 +454,7 @@ function FileView({ path, line, cwd, sessionId }: { path: string; line?: number;
     return (
       <div className="file">
         {header}
-        <SheetView path={path} v={reload} onSave={sessionId ? (text) => hub().writeFile(sessionId, path, text).then(() => setReload((n) => n + 1)) : undefined} />
+        <SheetView path={path} v={reload} editing={editing} onSave={sessionId ? (text) => hub().writeFile(sessionId, path, text) : undefined} />
       </div>
     );
   if (c.kind === "pdf")
